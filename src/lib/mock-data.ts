@@ -5,6 +5,8 @@ import {
   type RestockEventGroup,
   type RestockOverview,
   type RestockPatternSummary,
+  type RestockStatusViewModel,
+  type RestockTrendsViewModel,
   type WeekdayRestockPoint,
 } from "@/lib/types";
 
@@ -212,3 +214,18 @@ export const mockProducts = [
     status: "sold_out",
   },
 ] as const satisfies readonly MatchaProduct[];
+
+export const mockRestockStatusViewModel = {
+  checkStatus: "success",
+  catalogUrl: MOCK_CATALOG_URL,
+  lastCheckedAt: MOCK_LAST_CHECKED_AT,
+  lastCheckedLabel: MOCK_LAST_CHECKED_LABEL,
+  products: mockProducts,
+  restockOverview: mockRestockOverview,
+} as const satisfies RestockStatusViewModel;
+
+export const mockRestockTrendsViewModel = {
+  status: "ready",
+  restockPatternSummary: mockRestockPatternSummary,
+  weekdayRestocks: mockWeekdayRestocks,
+} as const satisfies RestockTrendsViewModel;

@@ -61,3 +61,29 @@ export type RestockPatternSummary = Readonly<{
   commonTimeWindow: RestockTimeWindow;
   commonTimeWindowCount: number;
 }>;
+
+export const monitorCheckStatuses = ["success", "checking", "error"] as const;
+
+export type MonitorCheckStatus = (typeof monitorCheckStatuses)[number];
+
+export type RestockStatusViewModel = Readonly<{
+  checkStatus: MonitorCheckStatus;
+  catalogUrl: string;
+  lastCheckedAt: string;
+  lastCheckedLabel: string;
+  products: readonly MatchaProduct[];
+  restockOverview: RestockOverview;
+}>;
+
+export type RestockTrendsViewModel =
+  | Readonly<{
+      status: "ready";
+      restockPatternSummary: RestockPatternSummary;
+      weekdayRestocks: readonly WeekdayRestockPoint[];
+    }>
+  | Readonly<{
+      status: "insufficient";
+      totalEvents: number;
+      observationWeeks: number;
+      minimumEvents: number;
+    }>;
