@@ -24,6 +24,21 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) in a browser.
 
+## Manual Catalog Probe
+
+Set a long, random `MONITOR_SECRET` in the deployment environment, then make an
+authorized request to test whether that environment can reach the catalog:
+
+```bash
+curl --request POST \
+  --header "Authorization: Bearer $MONITOR_SECRET" \
+  https://<deployment>/api/monitor/check
+```
+
+The endpoint performs one uncached catalog request and returns only aggregate
+availability. It does not persist results, run on a schedule, or retry a blocked
+request.
+
 ## Quality Checks
 
 ```bash

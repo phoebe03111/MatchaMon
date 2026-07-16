@@ -13,6 +13,10 @@
 # testing
 /coverage
 
+# local catalog snapshots
+/marukyu-catalog*.html
+/marukyu-catelog*.html
+
 # next.js
 /.next/
 /out/

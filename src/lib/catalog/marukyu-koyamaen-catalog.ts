@@ -32,10 +32,25 @@ export type MarukyuKoyamaenCheckerOptions = Readonly<{
   timeoutMs?: number;
 }>;
 
+export type MarukyuKoyamaenCatalogErrorCode =
+  | "catalog_check_failed"
+  | "cloudflare_challenge";
+
+type MarukyuKoyamaenCatalogErrorOptions = ErrorOptions &
+  Readonly<{
+    code?: MarukyuKoyamaenCatalogErrorCode;
+  }>;
+
 export class MarukyuKoyamaenCatalogError extends Error {
-  constructor(message: string, options?: ErrorOptions) {
+  readonly code: MarukyuKoyamaenCatalogErrorCode;
+
+  constructor(
+    message: string,
+    options: MarukyuKoyamaenCatalogErrorOptions = {},
+  ) {
     super(message, options);
     this.name = "MarukyuKoyamaenCatalogError";
+    this.code = options.code ?? "catalog_check_failed";
   }
 }
 
@@ -174,6 +189,7 @@ function assertExpectedCatalog($: CheerioAPI) {
   ) {
     throw new MarukyuKoyamaenCatalogError(
       "The catalog request was intercepted by a security verification page.",
+      { code: "cloudflare_challenge" },
     );
   }
 
@@ -223,7 +239,30 @@ export function parseMarukyuKoyamaenCatalog(
     }
 
     const existingProduct = products.get(productUrl.sourceUrl);
-    const hasSoldOutOverlay = SOLD_OUT_PATTERN.test(normalizeText(scope.text()));
+    const hasOutOfStockClass =
+      scope.is(".outofstock") || scope.find(".outofstock").length > 0;
+    const hasInStockClass =
+      scope.is(".instock") || scope.find(".instock").length > 0;
+    const hasSoldOutText = SOLD_OUT_PATTERN.test(normalizeText(scope.text()));
+
+    if (hasOutOfStockClass && hasInStockClass) {
+      throw new MarukyuKoyamaenCatalogError(
+        `Found conflicting stock markers for ${productUrl.sourceUrl}.`,
+      );
+    }
+
+    const status =
+      hasOutOfStockClass || hasSoldOutText
+        ? "sold_out"
+        : hasInStockClass
+          ? "in_stock"
+          : null;
+
+    if (!status) {
+      throw new MarukyuKoyamaenCatalogError(
+        `Could not read the stock status for ${productUrl.sourceUrl}.`,
+      );
+    }
 
     products.set(productUrl.sourceUrl, {
       id: productUrl.id,
@@ -233,9 +272,7 @@ export function parseMarukyuKoyamaenCatalog(
           : name,
       sourceUrl: productUrl.sourceUrl,
       status:
-        existingProduct?.status === "sold_out" || hasSoldOutOverlay
-          ? "sold_out"
-          : "in_stock",
+        existingProduct?.status === "sold_out" ? "sold_out" : status,
     });
   });
 
@@ -271,6 +308,13 @@ export async function checkMarukyuKoyamaenCatalog(
     throw new MarukyuKoyamaenCatalogError(
       "The Marukyu Koyamaen catalog request failed.",
       { cause: error },
+    );
+  }
+
+  if (response.headers.get("cf-mitigated") === "challenge") {
+    throw new MarukyuKoyamaenCatalogError(
+      "The Marukyu Koyamaen catalog request was blocked by a Cloudflare security verification challenge.",
+      { code: "cloudflare_challenge" },
     );
   }
 

@@ -18,7 +18,7 @@ const securityFixtureUrl = new URL(
 );
 
 describe("parseMarukyuKoyamaenCatalog", () => {
-  it("reads each product card and treats only a local SOLD OUT overlay as sold out", async () => {
+  it("reads the WooCommerce stock class from each product card", async () => {
     const html = await readFile(catalogFixtureUrl, "utf8");
 
     expect(parseMarukyuKoyamaenCatalog(html)).toEqual([
@@ -37,6 +37,18 @@ describe("parseMarukyuKoyamaenCatalog", () => {
         status: "in_stock",
       },
     ]);
+  });
+
+  it("fails safely when a product card has no stock marker", async () => {
+    const html = await readFile(catalogFixtureUrl, "utf8");
+    const htmlWithoutStockMarker = html.replace(
+      "product-type-variable status-publish instock",
+      "product-type-variable status-publish",
+    );
+
+    expect(() => parseMarukyuKoyamaenCatalog(htmlWithoutStockMarker)).toThrow(
+      "Could not read the stock status",
+    );
   });
 
   it("rejects a security verification page instead of reporting false availability", async () => {
@@ -87,6 +99,25 @@ describe("checkMarukyuKoyamaenCatalog", () => {
     await expect(
       checkMarukyuKoyamaenCatalog({ fetcher: fetcher as typeof fetch }),
     ).rejects.toThrow("HTTP 403");
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
+  it("identifies a Cloudflare challenge response", async () => {
+    const fetcher = vi.fn(async () =>
+      Promise.resolve(
+        new Response("Just a moment...", {
+          status: 403,
+          headers: {
+            "cf-mitigated": "challenge",
+            "content-type": "text/html; charset=UTF-8",
+          },
+        }),
+      ),
+    );
+
+    await expect(
+      checkMarukyuKoyamaenCatalog({ fetcher: fetcher as typeof fetch }),
+    ).rejects.toThrow("Cloudflare security verification challenge");
     expect(fetcher).toHaveBeenCalledOnce();
   });
 });
