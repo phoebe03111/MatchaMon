@@ -73,5 +73,7 @@ const mascotState =
 
 - The mascot is rendered as inline SVG, so it stays sharp at every size.
 - All animations are code-controlled and can be connected to real application state.
-- `loop={false}` plays one cycle for celebration/error/wave states.
+- Animations loop by default while the mascot is visible in the viewport.
+- Off-screen mascots pause, and the system reduced-motion preference keeps them static.
+- `loop={false}` plays one cycle when the mascot enters the viewport.
 - Keep the component as the canonical mascot source instead of editing separate SVG copies.

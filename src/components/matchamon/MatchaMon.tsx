@@ -1,6 +1,7 @@
 'use client'
 
-import { motion } from 'motion/react'
+import { useRef } from 'react'
+import { motion, useInView, useReducedMotion } from 'motion/react'
 import type { MatchaMonProps } from './types'
 
 const P = {
@@ -27,43 +28,58 @@ export function MatchaMon({
   label,
   loop = true,
 }: MatchaMonProps) {
+  const mascotRef = useRef<SVGSVGElement>(null)
+  const isInView = useInView(mascotRef, { amount: 0.2 })
+  const prefersReducedMotion = useReducedMotion()
+  const shouldAnimate = isInView && !prefersReducedMotion
+  const shouldLoop = shouldAnimate && loop
   const is = (value: MatchaMonProps['state']) => state === value
 
-  const bodyAnimate = is('restocked')
-    ? { y: [0, -34, 0], scaleY: [1, 1.04, 0.98, 1] }
-    : is('error')
-      ? { x: [0, -7, 7, -5, 5, 0], rotate: [0, -2, 2, -1, 1, 0] }
-      : is('searching')
-        ? { rotate: [0, -1.5, 1.5, 0], y: [0, -2, 0] }
-        : { scaleY: [1, 1.018, 1], y: [0, -2, 0] }
+  const bodyAnimate = shouldAnimate
+    ? is('restocked')
+      ? { y: [0, -34, 0], scaleY: [1, 1.04, 0.98, 1] }
+      : is('error')
+        ? { x: [0, -7, 7, -5, 5, 0], rotate: [0, -2, 2, -1, 1, 0] }
+        : is('searching')
+          ? { rotate: [0, -1.5, 1.5, 0], y: [0, -2, 0] }
+          : { scaleY: [1, 1.018, 1], y: [0, -2, 0] }
+    : { x: 0, y: 0, rotate: 0, scaleY: 1 }
 
   const bodyTransition = is('restocked')
-    ? { duration: 0.82, repeat: loop ? Infinity : 0, repeatDelay: 1.5 }
+    ? { duration: 0.82, repeat: shouldLoop ? Infinity : 0, repeatDelay: 1.5 }
     : is('error')
-      ? { duration: 0.5, repeat: loop ? Infinity : 0, repeatDelay: 1.4 }
-      : { duration: 2.8, repeat: loop ? Infinity : 0, ease: 'easeInOut' as const }
+      ? { duration: 0.5, repeat: shouldLoop ? Infinity : 0, repeatDelay: 1.4 }
+      : { duration: 2.8, repeat: shouldLoop ? Infinity : 0, ease: 'easeInOut' as const }
 
-  const eyeBlink = is('sleeping')
-    ? { scaleY: 0.12 }
-    : { scaleY: [1, 1, 0.1, 1, 1] }
+  const eyeBlink = shouldAnimate
+    ? is('sleeping')
+      ? { scaleY: 0.12 }
+      : { scaleY: [1, 1, 0.1, 1, 1] }
+    : { scaleY: is('sleeping') ? 0.12 : 1 }
 
   const eyeTransition = is('sleeping')
     ? { duration: 0.2 }
-    : { duration: 4.6, repeat: loop ? Infinity : 0, times: [0, 0.43, 0.46, 0.49, 1] }
+    : { duration: 4.6, repeat: shouldLoop ? Infinity : 0, times: [0, 0.43, 0.46, 0.49, 1] }
 
-  const rightArmAnimate = is('waving')
-    ? { rotate: [-18, 18, -18] }
-    : is('restocked')
-      ? { rotate: [0, 18, 0] }
-      : undefined
+  const rightArmAnimate = shouldAnimate
+    ? is('waving')
+      ? { rotate: [-18, 18, -18] }
+      : is('restocked')
+        ? { rotate: [0, 18, 0] }
+        : undefined
+    : { rotate: 0 }
 
-  const leftArmAnimate = is('restocked') ? { rotate: [0, -18, 0] } : undefined
+  const leftArmAnimate = shouldAnimate && is('restocked')
+    ? { rotate: [0, -18, 0] }
+    : { rotate: 0 }
 
   return (
     <motion.svg
+      ref={mascotRef}
       viewBox="0 0 400 400"
       width={size}
       height={size}
+      overflow="visible"
       className={className}
       role="img"
       aria-label={label ?? `MatchaMon: ${state}`}
@@ -101,8 +117,17 @@ export function MatchaMon({
         ry="20"
         fill={P.shadow}
         opacity=".65"
-        animate={is('restocked') ? { scaleX: [1, 0.8, 1], opacity: [0.65, 0.35, 0.65] } : { scaleX: [1, 1.03, 1] }}
-        transition={{ duration: is('restocked') ? 0.82 : 2.8, repeat: loop ? Infinity : 0 }}
+        animate={
+          shouldAnimate
+            ? is('restocked')
+              ? { scaleX: [1, 0.8, 1], opacity: [0.65, 0.35, 0.65] }
+              : { scaleX: [1, 1.03, 1] }
+            : { scaleX: 1, opacity: 0.65 }
+        }
+        transition={{
+          duration: is('restocked') ? 0.82 : 2.8,
+          repeat: shouldLoop ? Infinity : 0,
+        }}
         style={{ transformOrigin: '200px 337px' }}
       />
 
@@ -126,8 +151,12 @@ export function MatchaMon({
 
         {/* Sprout */}
         <motion.g
-          animate={{ rotate: is('error') ? [-8, 8, -6, 6, 0] : [-3, 3, -3] }}
-          transition={{ duration: is('error') ? 0.55 : 2.4, repeat: loop ? Infinity : 0, ease: 'easeInOut' }}
+          animate={
+            shouldAnimate
+              ? { rotate: is('error') ? [-8, 8, -6, 6, 0] : [-3, 3, -3] }
+              : { rotate: 0 }
+          }
+          transition={{ duration: is('error') ? 0.55 : 2.4, repeat: shouldLoop ? Infinity : 0, ease: 'easeInOut' }}
           style={{ transformOrigin: '170px 62px' }}
         >
           <path d="M148 70 C120 48 115 23 130 15 C149 5 169 32 169 59Z" fill={P.leaf} />
@@ -138,13 +167,13 @@ export function MatchaMon({
         <ellipse cx="200" cy="205" rx="87" ry="98" fill="url(#mm-face)" />
 
         {/* Arms */}
-        <motion.g animate={leftArmAnimate} transition={{ duration: 0.82, repeat: loop ? Infinity : 0, repeatDelay: 1.5 }} style={{ transformOrigin: '112px 190px' }}>
+        <motion.g animate={leftArmAnimate} transition={{ duration: 0.82, repeat: shouldLoop ? Infinity : 0, repeatDelay: 1.5 }} style={{ transformOrigin: '112px 190px' }}>
           <ellipse cx="112" cy={is('restocked') ? 184 : 223} rx="24" ry="42" transform={is('restocked') ? 'rotate(-42 112 184)' : 'rotate(22 112 223)'} fill="url(#mm-body)" />
         </motion.g>
 
         <motion.g
           animate={rightArmAnimate}
-          transition={is('waving') ? { duration: 0.7, repeat: loop ? Infinity : 0, ease: 'easeInOut' } : { duration: 0.82, repeat: loop ? Infinity : 0, repeatDelay: 1.5 }}
+          transition={is('waving') ? { duration: 0.7, repeat: shouldLoop ? Infinity : 0, ease: 'easeInOut' } : { duration: 0.82, repeat: shouldLoop ? Infinity : 0, repeatDelay: 1.5 }}
           style={{ transformOrigin: '288px 184px' }}
         >
           <ellipse
@@ -200,8 +229,8 @@ export function MatchaMon({
         {/* Telescope */}
         {is('searching') && (
           <motion.g
-            animate={{ rotate: [-5, 5, -5], x: [-3, 3, -3] }}
-            transition={{ duration: 2.2, repeat: loop ? Infinity : 0, ease: 'easeInOut' }}
+            animate={shouldAnimate ? { rotate: [-5, 5, -5], x: [-3, 3, -3] } : { rotate: 0, x: 0 }}
+            transition={{ duration: 2.2, repeat: shouldLoop ? Infinity : 0, ease: 'easeInOut' }}
             style={{ transformOrigin: '250px 182px' }}
           >
             <rect x="208" y="160" width="103" height="40" rx="20" fill="url(#mm-wood)" />
@@ -218,17 +247,17 @@ export function MatchaMon({
       </motion.g>
 
       {/* State effects */}
-      {is('restocked') && (
+      {is('restocked') && shouldAnimate && (
         <>
           {[{x:70,y:105,d:0},{x:325,y:94,d:0.18},{x:88,y:175,d:0.32},{x:316,y:170,d:0.46}].map((s, i) => (
-            <motion.g key={i} initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.2, 0], opacity: [0, 1, 0], rotate: [0, 30, 60] }} transition={{ duration: 1.1, repeat: loop ? Infinity : 0, repeatDelay: 1.2, delay: s.d }} style={{ transformOrigin: `${s.x}px ${s.y}px` }}>
+            <motion.g key={i} initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.2, 0], opacity: [0, 1, 0], rotate: [0, 30, 60] }} transition={{ duration: 1.1, repeat: shouldLoop ? Infinity : 0, repeatDelay: 1.2, delay: s.d }} style={{ transformOrigin: `${s.x}px ${s.y}px` }}>
               <path d={`M${s.x} ${s.y-14} l5 10 10 5-10 5-5 10-5-10-10-5 10-5Z`} fill={i < 2 ? P.gold : P.pink} />
             </motion.g>
           ))}
         </>
       )}
 
-      {is('sleeping') && (
+      {is('sleeping') && shouldAnimate && (
         <>
           {[0, 1, 2].map((i) => (
             <motion.text
@@ -240,7 +269,7 @@ export function MatchaMon({
               fontWeight="700"
               fill={P.brownDark}
               animate={{ y: [0, -18, -36], opacity: [0, 1, 0] }}
-              transition={{ duration: 2.2, repeat: loop ? Infinity : 0, delay: i * 0.45 }}
+              transition={{ duration: 2.2, repeat: shouldLoop ? Infinity : 0, delay: i * 0.45 }}
             >
               Z
             </motion.text>
@@ -255,16 +284,16 @@ export function MatchaMon({
           stroke={P.brownDark}
           strokeWidth="7"
           strokeLinecap="round"
-          animate={{ rotate: [-5, 5, -5], scale: [0.95, 1.05, 0.95] }}
-          transition={{ duration: 0.8, repeat: loop ? Infinity : 0 }}
+          animate={shouldAnimate ? { rotate: [-5, 5, -5], scale: [0.95, 1.05, 0.95] } : { rotate: 0, scale: 1 }}
+          transition={{ duration: 0.8, repeat: shouldLoop ? Infinity : 0 }}
           style={{ transformOrigin: '292px 130px' }}
         />
       )}
 
-      {is('waving') && (
+      {is('waving') && shouldAnimate && (
         <>
-          <motion.path d="M326 123 q15 -12 27 1" fill="none" stroke={P.pink} strokeWidth="6" strokeLinecap="round" animate={{ opacity: [0, 1, 0], pathLength: [0, 1, 1] }} transition={{ duration: 1, repeat: loop ? Infinity : 0 }} />
-          <motion.path d="M333 101 q17 -10 29 4" fill="none" stroke={P.pink} strokeWidth="6" strokeLinecap="round" animate={{ opacity: [0, 1, 0], pathLength: [0, 1, 1] }} transition={{ duration: 1, repeat: loop ? Infinity : 0, delay: 0.18 }} />
+          <motion.path d="M326 123 q15 -12 27 1" fill="none" stroke={P.pink} strokeWidth="6" strokeLinecap="round" animate={{ opacity: [0, 1, 0], pathLength: [0, 1, 1] }} transition={{ duration: 1, repeat: shouldLoop ? Infinity : 0 }} />
+          <motion.path d="M333 101 q17 -10 29 4" fill="none" stroke={P.pink} strokeWidth="6" strokeLinecap="round" animate={{ opacity: [0, 1, 0], pathLength: [0, 1, 1] }} transition={{ duration: 1, repeat: shouldLoop ? Infinity : 0, delay: 0.18 }} />
         </>
       )}
     </motion.svg>

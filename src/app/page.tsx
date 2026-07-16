@@ -10,6 +10,10 @@ import {
 import { PatternInsights } from "@/components/dashboard/pattern-insights";
 import { RecentRestockActivity } from "@/components/dashboard/recent-restock-activity";
 import { RestockWeekdayChart } from "@/components/dashboard/restock-weekday-chart";
+import {
+  MatchaMon,
+  type MatchaMonState,
+} from "@/components/matchamon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +40,12 @@ export default function Home() {
     (product) => product.status === "in_stock",
   ).length;
   const anythingAvailable = availableProductCount > 0;
+  const mascotState: MatchaMonState = mockRestockOverview.detectedToday
+    ? "restocked"
+    : "idle";
+  const mascotLabel = mockRestockOverview.detectedToday
+    ? "MatchaMon celebrating today's mock restock"
+    : "MatchaMon waiting for the next mock restock";
 
   const restockHeadline = mockRestockOverview.detectedToday
     ? "A restock was spotted today."
@@ -176,7 +186,7 @@ export default function Home() {
         >
           <Card
             aria-label={signalAriaLabel}
-            className="gap-0 rounded-[2rem] border-0 bg-matcha-deep py-0 text-paper shadow-[0_24px_70px_rgba(72,88,58,0.16)] ring-0"
+            className="gap-0 overflow-hidden rounded-[2rem] border-0 bg-matcha-deep py-0 text-paper shadow-[0_24px_70px_rgba(72,88,58,0.16)] ring-0"
           >
             <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
               <div className="flex items-center justify-between gap-4">
@@ -194,26 +204,44 @@ export default function Home() {
                 </span>
               </div>
             </CardHeader>
-            <CardContent className="flex flex-1 flex-col px-6 pt-2 pb-6 sm:px-8 sm:pb-8">
-              <h2 className="max-w-xl font-display text-4xl leading-[0.98] font-semibold tracking-[-0.04em] text-paper sm:text-5xl">
-                {restockHeadline}
-              </h2>
-              <p className="mt-4 max-w-lg text-sm leading-6 text-paper/70 sm:text-base sm:leading-7">
-                {restockDescription}
-              </p>
-              <div className="mt-auto pt-8">
-                <Button
-                  asChild
-                  size="lg"
-                  className="h-11 rounded-full bg-butter px-5 text-matcha-deep hover:bg-butter/90"
-                >
-                  <a href={MOCK_CATALOG_URL} target="_blank" rel="noreferrer">
-                    {ctaLabel}
-                    <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
-                  </a>
-                </Button>
+            <CardContent className="relative flex flex-1 flex-col px-6 pt-2 pb-6 sm:px-8 sm:pb-8">
+              <div className="relative z-20 flex h-full max-w-60 flex-col sm:max-w-[calc(100%-10rem)] lg:max-w-[calc(100%-7rem)] xl:max-w-[21rem]">
+                <h2 className="font-display text-4xl leading-[0.98] font-semibold tracking-[-0.04em] text-paper sm:text-5xl">
+                  {restockHeadline}
+                </h2>
+                <p className="mt-4 text-sm leading-6 text-paper/70 sm:text-base sm:leading-7">
+                  {restockDescription}
+                </p>
+                <div className="mt-auto pt-8">
+                  <Button
+                    asChild
+                    size="lg"
+                    className="h-11 rounded-full bg-butter px-5 text-matcha-deep hover:bg-butter/90"
+                  >
+                    <a
+                      href={MOCK_CATALOG_URL}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {ctaLabel}
+                      <ArrowUpRight
+                        data-icon="inline-end"
+                        aria-hidden="true"
+                      />
+                    </a>
+                  </Button>
+                </div>
               </div>
-              <div className="mt-6 flex items-center gap-2 border-t border-paper/15 pt-4 text-xs text-paper/60">
+              <div className="pointer-events-none absolute -right-5 bottom-14 z-10 w-28 sm:right-1 sm:w-36 lg:-right-2 lg:w-28 xl:right-4 xl:bottom-[3.25rem] xl:w-44">
+                <MatchaMon
+                  state={mascotState}
+                  size={208}
+                  label={mascotLabel}
+                  loop
+                  className="h-auto w-full drop-shadow-[0_16px_28px_rgba(24,31,18,0.18)]"
+                />
+              </div>
+              <div className="relative z-20 mt-6 flex items-center gap-2 border-t border-paper/15 pt-4 text-xs text-paper/60">
                 <Clock3 className="size-3.5" aria-hidden="true" />
                 {restockTime}
               </div>
