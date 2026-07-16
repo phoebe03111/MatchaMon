@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @theme inline {
   --color-cream: #f7f1e5;
@@ -8,15 +10,55 @@
   --color-butter: #e9d58f;
   --color-blush: #d8b4a6;
   --color-charcoal: #2e302a;
-  --color-muted: #62645b;
   --font-sans: var(--font-manrope);
   --font-display: var(--font-fraunces);
+  --font-heading: var(--font-fraunces);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 :root {
-  background: #f7f1e5;
-  color: #2e302a;
-  font-family: var(--font-manrope), sans-serif;
+  --background: #f7f1e5;
+  --foreground: #2e302a;
+  --card: #fbf8f1;
+  --card-foreground: #2e302a;
+  --popover: #fbf8f1;
+  --popover-foreground: #2e302a;
+  --primary: #48583a;
+  --primary-foreground: #fbf8f1;
+  --secondary: #eee6d8;
+  --secondary-foreground: #3e4934;
+  --muted: #eee8dd;
+  --muted-foreground: #62645b;
+  --accent: #e9d58f;
+  --accent-foreground: #2e302a;
+  --destructive: #9f4d43;
+  --border: #ded4c4;
+  --input: #d6cbb9;
+  --ring: #71825a;
+  --radius: 1rem;
 }
 
 * {
@@ -38,4 +80,25 @@ body {
 ::selection {
   background: #e9d58f;
   color: #2e302a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }

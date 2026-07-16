@@ -1,50 +1,283 @@
+import {
+  ArrowUpRight,
+  BellRing,
+  Clock3,
+  Leaf,
+  Radio,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  MOCK_CATALOG_URL,
+  MOCK_LAST_CHECKED_AT,
+  MOCK_LAST_CHECKED_LABEL,
+  mockProducts,
+  mockRestockOverview,
+} from "@/lib/mock-data";
+
 export default function Home() {
+  const availableProductCount = mockProducts.filter(
+    (product) => product.status === "in_stock",
+  ).length;
+  const anythingAvailable = availableProductCount > 0;
+
+  const restockHeadline = mockRestockOverview.detectedToday
+    ? "A restock was spotted today."
+    : "No restock spotted today.";
+  const availabilityHeadline = anythingAvailable
+    ? "Something appears available now."
+    : "Nothing appears available right now.";
+
+  const restockDescription = mockRestockOverview.detectedToday
+    ? `${mockRestockOverview.productsDetected} Principal Matcha products appeared during the latest mock restock event.`
+    : "MatchaMon has not observed a mock restock event today.";
+
+  const restockTime =
+    mockRestockOverview.lastDetectedAt &&
+    mockRestockOverview.lastDetectedLabel ? (
+      <time dateTime={mockRestockOverview.lastDetectedAt}>
+        Last detected {mockRestockOverview.lastDetectedLabel}
+      </time>
+    ) : (
+      <span>No restock has been detected yet</span>
+    );
+
+  const availabilityDescription = anythingAvailable
+    ? `${availableProductCount} of ${mockProducts.length} watched products were available at the last mock check.`
+    : `All ${mockProducts.length} watched products appeared sold out at the last mock check.`;
+
+  const statusTone = anythingAvailable
+    ? "bg-matcha/12 text-matcha-deep"
+    : "bg-blush/22 text-charcoal";
+
+  const statusDot = anythingAvailable ? "bg-matcha" : "bg-blush";
+
+  const restockBadgeTone = mockRestockOverview.detectedToday
+    ? "border-butter/60 bg-butter/18 text-butter"
+    : "border-paper/20 bg-paper/8 text-paper/75";
+
+  const restockIconTone = mockRestockOverview.detectedToday
+    ? "bg-butter text-matcha-deep"
+    : "bg-paper/12 text-paper/70";
+
+  const ctaLabel = anythingAvailable
+    ? "Shop the official catalog"
+    : "Check the official catalog";
+
+  const availabilityLabel = anythingAvailable
+    ? `${availableProductCount} available now`
+    : "Sold out at last check";
+
+  const restockCountLabel = `${mockRestockOverview.eventsToday} mock event${
+    mockRestockOverview.eventsToday === 1 ? "" : "s"
+  }`;
+
+  const catalogScopeLabel = `${mockProducts.length} teas`;
+
+  const statusAriaLabel = anythingAvailable
+    ? "Mock status: products appear available"
+    : "Mock status: all products appear sold out";
+
+  const signalAriaLabel = mockRestockOverview.detectedToday
+    ? "Mock signal: restock detected today"
+    : "Mock signal: no restock detected today";
+
+  const restockIcon = mockRestockOverview.detectedToday ? (
+    <BellRing className="size-5" strokeWidth={1.75} aria-hidden="true" />
+  ) : (
+    <Radio className="size-5" strokeWidth={1.75} aria-hidden="true" />
+  );
+
   return (
-    <div className="relative isolate flex min-h-svh flex-col overflow-hidden bg-cream text-charcoal">
+    <div className="relative isolate min-h-svh overflow-hidden bg-background text-foreground">
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_top_left,rgba(233,213,143,0.32),transparent_32%),radial-gradient(circle_at_85%_75%,rgba(216,180,166,0.24),transparent_28%)]"
+        className="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_7%_4%,rgba(233,213,143,0.38),transparent_25%),radial-gradient(circle_at_96%_25%,rgba(216,180,166,0.25),transparent_22%)]"
       />
       <div
         aria-hidden="true"
-        className="absolute -left-24 top-1/3 -z-10 size-64 rounded-full border border-matcha/10 sm:size-80"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute -right-20 top-16 -z-10 size-48 rounded-full bg-butter/20 sm:size-64"
+        className="absolute -left-32 top-[28rem] -z-10 size-80 rounded-full border border-matcha/10 sm:size-[28rem]"
       />
 
-      <main className="flex flex-1 items-center justify-center px-6 py-16 sm:px-10 sm:py-24">
-        <section
-          aria-labelledby="matchamon-title"
-          className="mx-auto w-full max-w-4xl text-center"
-        >
-          <div
-            aria-hidden="true"
-            className="mx-auto mb-8 flex items-center justify-center gap-3 sm:mb-10"
-          >
-            <span className="h-px w-10 bg-matcha/30 sm:w-14" />
-            <span className="size-2.5 rotate-45 rounded-[70%_30%_70%_30%] bg-matcha" />
-            <span className="h-px w-10 bg-matcha/30 sm:w-14" />
+      <header className="border-b border-border/70 bg-cream/65 backdrop-blur-sm">
+        <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-matcha-deep text-paper"
+            >
+              <Leaf className="size-5" strokeWidth={1.75} />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-2xl leading-none font-semibold tracking-[-0.025em] text-matcha-deep">
+                MatchaMon
+              </p>
+              <p className="mt-1 hidden truncate text-xs text-muted-foreground sm:block">
+                Marukyu Koyamaen restock tracking and alerts
+              </p>
+            </div>
           </div>
-
-          <p className="mb-5 text-[0.68rem] font-semibold tracking-[0.28em] text-matcha-deep uppercase sm:text-xs sm:tracking-[0.34em]">
-            A quiet watch over principal matcha
-          </p>
-          <h1
-            id="matchamon-title"
-            className="font-display text-[clamp(3rem,15vw,9.5rem)] leading-[0.82] font-semibold tracking-[-0.055em] text-matcha-deep"
+          <Button
+            asChild
+            variant="outline"
+            size="lg"
+            className="rounded-full border-matcha/25 bg-paper/70 px-4 text-matcha-deep shadow-none hover:bg-paper"
           >
-            MatchaMon
-          </h1>
-          <p className="mx-auto mt-8 max-w-xl text-base leading-7 font-medium text-muted sm:mt-10 sm:text-lg sm:leading-8">
-            Marukyu Koyamaen restock tracking and alerts
-          </p>
+            <a href={MOCK_CATALOG_URL} target="_blank" rel="noreferrer">
+              <span className="hidden sm:inline">Official catalog</span>
+              <span className="sm:hidden">Catalog</span>
+              <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+            </a>
+          </Button>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8 sm:py-16 lg:px-10 lg:py-20">
+        <section className="mx-auto max-w-4xl text-center">
+          <div>
+            <Badge
+              variant="outline"
+              className="mb-5 border-matcha/25 bg-paper/60 px-3 py-1 text-[0.68rem] font-semibold tracking-[0.18em] text-matcha-deep uppercase"
+            >
+              Mock dashboard preview
+            </Badge>
+            <h1 className="font-display text-[clamp(3.35rem,9vw,7.4rem)] leading-[0.87] font-semibold tracking-[-0.06em] text-matcha-deep">
+              One glance, then straight to the tea shop.
+            </h1>
+            <p className="mx-auto mt-7 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
+              Marukyu Koyamaen restock tracking and alerts
+            </p>
+            <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
+              This interface currently uses fictional availability data. No
+              live stock checks are running yet.
+            </p>
+          </div>
+        </section>
+
+        <section
+          aria-label="Mock restock and availability signals"
+          className="mt-12 grid gap-5 lg:mt-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6"
+        >
+          <Card
+            aria-label={signalAriaLabel}
+            className="gap-0 rounded-[2rem] border-0 bg-matcha-deep py-0 text-paper shadow-[0_24px_70px_rgba(72,88,58,0.16)] ring-0"
+          >
+            <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
+              <div className="flex items-center justify-between gap-4">
+                <Badge
+                  variant="outline"
+                  className={`h-7 rounded-full px-3 font-semibold ${restockBadgeTone}`}
+                >
+                  Today&apos;s restock signal
+                </Badge>
+                <span
+                  aria-hidden="true"
+                  className={`flex size-10 shrink-0 items-center justify-center rounded-2xl ${restockIconTone}`}
+                >
+                  {restockIcon}
+                </span>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-1 flex-col px-6 pt-2 pb-6 sm:px-8 sm:pb-8">
+              <h2 className="max-w-xl font-display text-4xl leading-[0.98] font-semibold tracking-[-0.04em] text-paper sm:text-5xl">
+                {restockHeadline}
+              </h2>
+              <p className="mt-4 max-w-lg text-sm leading-6 text-paper/70 sm:text-base sm:leading-7">
+                {restockDescription}
+              </p>
+              <div className="mt-auto pt-8">
+                <Button
+                  asChild
+                  size="lg"
+                  className="h-11 rounded-full bg-butter px-5 text-matcha-deep hover:bg-butter/90"
+                >
+                  <a href={MOCK_CATALOG_URL} target="_blank" rel="noreferrer">
+                    {ctaLabel}
+                    <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
+                  </a>
+                </Button>
+              </div>
+              <div className="mt-6 flex items-center gap-2 border-t border-paper/15 pt-4 text-xs text-paper/60">
+                <Clock3 className="size-3.5" aria-hidden="true" />
+                {restockTime}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card
+            aria-label={statusAriaLabel}
+            className="gap-0 rounded-[2rem] border-0 bg-paper/82 py-0 shadow-none ring-1 ring-border/80"
+          >
+            <CardHeader className="px-6 pt-6 pb-4 sm:px-8 sm:pt-8">
+              <div className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className={`flex size-10 items-center justify-center rounded-2xl ${statusTone}`}
+                >
+                  <Radio className="size-5" strokeWidth={1.75} />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold tracking-[0.18em] text-matcha uppercase">
+                    Current availability
+                  </p>
+                  <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                    <span
+                      aria-hidden="true"
+                      className={`size-2 rounded-full ${statusDot}`}
+                    />
+                    {availabilityLabel}
+                  </div>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="px-6 pt-2 pb-6 sm:px-8 sm:pb-8">
+              <h2 className="font-display text-4xl leading-[0.98] font-semibold tracking-[-0.04em] text-matcha-deep sm:text-5xl">
+                {availabilityHeadline}
+              </h2>
+              <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+                {availabilityDescription}
+              </p>
+
+              <Separator className="my-7 bg-border/75" />
+
+              <dl className="grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3">
+                <div>
+                  <dt className="text-[0.65rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                    Last mock check
+                  </dt>
+                  <dd className="mt-1 text-sm font-semibold text-foreground">
+                    <time dateTime={MOCK_LAST_CHECKED_AT}>
+                      {MOCK_LAST_CHECKED_LABEL}
+                    </time>
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[0.65rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                    Restocks today
+                  </dt>
+                  <dd className="mt-1 text-sm font-semibold text-foreground">
+                    {restockCountLabel}
+                  </dd>
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <dt className="text-[0.65rem] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+                    Catalog scope
+                  </dt>
+                  <dd className="mt-1 text-sm font-semibold text-foreground">
+                    {catalogScopeLabel}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
         </section>
       </main>
 
-      <footer className="px-6 pb-7 text-center sm:px-10 sm:pb-9">
-        <p className="mx-auto max-w-2xl text-xs leading-5 text-muted sm:text-sm sm:leading-6">
+      <footer className="border-t border-border/70 px-5 py-8 sm:px-8 lg:px-10">
+        <p className="mx-auto max-w-7xl text-xs leading-5 text-muted-foreground sm:text-sm sm:leading-6">
           MatchaMon is an independent project and is not affiliated with or
           endorsed by Marukyu Koyamaen.
         </p>
