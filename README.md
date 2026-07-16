@@ -8,7 +8,8 @@ monitoring, alerts, and analytics will be added incrementally in later phases.
 
 ## Requirements
 
-- Node.js 20.9 or newer
+- Node.js 20.9 or newer (Node.js 22 users should use 22.13 or newer for the
+  current ESLint toolchain)
 - npm 10 or newer
 
 ## Getting Started
