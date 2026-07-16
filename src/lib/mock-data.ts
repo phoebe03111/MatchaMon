@@ -9,9 +9,9 @@ import {
   type RestockTrendsViewModel,
   type WeekdayRestockPoint,
 } from "@/lib/types";
+import { MARUKYU_KOYAMAEN_CATALOG_URL } from "@/lib/catalog/constants";
 
-export const MOCK_CATALOG_URL =
-  "https://www.marukyu-koyamaen.co.jp/english/shop/products/catalog/matcha/principal";
+export const MOCK_CATALOG_URL = MARUKYU_KOYAMAEN_CATALOG_URL;
 
 export const MOCK_LAST_CHECKED_AT = "2026-07-16T17:15:00.000Z";
 export const MOCK_LAST_CHECKED_LABEL = "Jul 16, 10:15 AM PDT";

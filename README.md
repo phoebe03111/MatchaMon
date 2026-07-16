@@ -1,10 +1,11 @@
 # MatchaMon
 
 MatchaMon is a portfolio side project for monitoring Marukyu Koyamaen Principal
-Matcha availability.
+Matcha availability and visualizing its restock rhythm.
 
-This first phase contains only the responsive MatchaMon brand page. Stock data,
-monitoring, alerts, and analytics will be added incrementally in later phases.
+The current prototype includes a responsive dashboard, preview-only UI states,
+and a server-side catalog checker. Dashboard data remains mocked until the
+checker is connected to persistence in a later phase.
 
 ## Requirements
 
@@ -28,6 +29,7 @@ Open [http://localhost:3000](http://localhost:3000) in a browser.
 ```bash
 npm run typecheck
 npm run lint
+npm run test
 npm run build
 ```
 # MatchaMon
