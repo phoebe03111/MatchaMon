@@ -10,6 +10,7 @@
   --color-butter: #e9d58f;
   --color-blush: #d8b4a6;
   --color-charcoal: #2e302a;
+  --color-chart-1: var(--chart-1);
   --font-sans: var(--font-manrope);
   --font-display: var(--font-fraunces);
   --font-heading: var(--font-fraunces);
@@ -58,6 +59,7 @@
   --border: #ded4c4;
   --input: #d6cbb9;
   --ring: #71825a;
+  --chart-1: #71825a;
   --radius: 1rem;
 }
 

@@ -1,4 +1,5 @@
 import {
+  Activity,
   ArrowUpRight,
   BellRing,
   Clock3,
@@ -6,16 +7,28 @@ import {
   Radio,
 } from "lucide-react";
 
+import { PatternInsights } from "@/components/dashboard/pattern-insights";
+import { RecentRestockActivity } from "@/components/dashboard/recent-restock-activity";
+import { RestockWeekdayChart } from "@/components/dashboard/restock-weekday-chart";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
   MOCK_CATALOG_URL,
   MOCK_LAST_CHECKED_AT,
   MOCK_LAST_CHECKED_LABEL,
   mockProducts,
+  mockRestockEvents,
   mockRestockOverview,
+  mockRestockPatternSummary,
+  mockWeekdayRestocks,
 } from "@/lib/mock-data";
 
 export default function Home() {
@@ -273,6 +286,84 @@ export default function Home() {
               </dl>
             </CardContent>
           </Card>
+        </section>
+
+        <Separator className="my-16 bg-border/70 sm:my-20" />
+
+        <section aria-labelledby="restock-rhythm-heading">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div className="max-w-2xl">
+              <Badge
+                variant="outline"
+                className="border-matcha/25 bg-paper/60 text-matcha-deep"
+              >
+                Six-week mock sample
+              </Badge>
+              <h2
+                id="restock-rhythm-heading"
+                className="mt-4 font-display text-5xl leading-[0.95] font-semibold tracking-[-0.045em] text-matcha-deep sm:text-6xl"
+              >
+                Restock rhythm
+              </h2>
+              <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+                A simple view of when grouped restock events appeared—useful
+                context for checking the real shop, never a guarantee.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Activity className="size-4 text-matcha" aria-hidden="true" />
+              {mockRestockPatternSummary.totalEvents} grouped mock events
+            </div>
+          </div>
+
+          <div className="mt-8 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(18rem,0.65fr)]">
+            <Card className="min-w-0 gap-0 rounded-[2rem] border-0 bg-paper/82 py-0 shadow-none ring-1 ring-border/80">
+              <CardHeader className="px-6 pt-6 pb-2 sm:px-8 sm:pt-8">
+                <CardTitle className="font-display text-3xl tracking-[-0.03em] text-matcha-deep sm:text-4xl">
+                  Detections by weekday
+                </CardTitle>
+                <CardDescription className="max-w-xl leading-6">
+                  Counts represent grouped mock restock events, not individual
+                  products.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="px-3 pt-4 pb-6 sm:px-6 sm:pb-8">
+                <RestockWeekdayChart data={mockWeekdayRestocks} />
+                <p className="px-3 text-xs leading-5 text-muted-foreground sm:px-2">
+                  Tuesday is the busiest day in this fictional sample; days
+                  without a bar had no observed mock events.
+                </p>
+              </CardContent>
+            </Card>
+
+            <PatternInsights summary={mockRestockPatternSummary} />
+          </div>
+        </section>
+
+        <Separator className="my-16 bg-border/70 sm:my-20" />
+
+        <section aria-labelledby="recent-activity-heading">
+          <div className="mb-8 max-w-2xl">
+            <Badge
+              variant="outline"
+              className="border-matcha/25 bg-paper/60 text-matcha-deep"
+            >
+              Recent activity
+            </Badge>
+            <h2
+              id="recent-activity-heading"
+              className="mt-4 font-display text-5xl leading-[0.95] font-semibold tracking-[-0.045em] text-matcha-deep sm:text-6xl"
+            >
+              A short restock history
+            </h2>
+            <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+              Each row combines products discovered in the same monitoring run
+              into one event, keeping the dashboard focused on the shop-level
+              signal.
+            </p>
+          </div>
+
+          <RecentRestockActivity events={mockRestockEvents} />
         </section>
       </main>
 

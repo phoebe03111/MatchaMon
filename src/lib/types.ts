@@ -16,3 +16,48 @@ export type RestockOverview = Readonly<{
   lastDetectedAt: string | null;
   lastDetectedLabel: string | null;
 }>;
+
+export const weekdays = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+export type Weekday = (typeof weekdays)[number];
+
+export const restockTimeWindows = [
+  "9–11 AM",
+  "11 AM–2 PM",
+  "2–5 PM",
+] as const;
+
+export type RestockTimeWindow = (typeof restockTimeWindows)[number];
+
+export type RestockEventGroup = Readonly<{
+  id: string;
+  detectedAt: string;
+  dateLabel: string;
+  timeLabel: string;
+  weekday: Weekday;
+  timeWindow: RestockTimeWindow;
+  productIds: readonly string[];
+}>;
+
+export type WeekdayRestockPoint = Readonly<{
+  weekday: Weekday;
+  shortLabel: string;
+  events: number;
+}>;
+
+export type RestockPatternSummary = Readonly<{
+  totalEvents: number;
+  observationWeeks: number;
+  mostActiveWeekday: Weekday;
+  mostActiveWeekdayCount: number;
+  commonTimeWindow: RestockTimeWindow;
+  commonTimeWindowCount: number;
+}>;
