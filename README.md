@@ -118,8 +118,31 @@ npm run db:migrate
 
 The protected catalog checker writes successful and failed attempts to these
 tables in one transaction. Concurrent checks share a transaction-level lock so
-that one availability transition cannot create duplicate events. Scheduling and
-loading this history into the dashboard remain separate implementation steps.
+that one availability transition cannot create duplicate events.
+
+## Automatic Monitoring
+
+The `Monitor Marukyu catalog` GitHub Actions workflow calls the protected
+production checker at minute 23 of every hour. It can also be started manually
+from the repository's Actions tab.
+
+Add a GitHub Actions repository secret named `MONITOR_SECRET` with exactly the
+same value as the Vercel environment variable. The workflow does not check out
+the repository, receives no GitHub token permissions, does not retry a failed
+request, and fails visibly for every non-2xx response.
+
+The offset schedule avoids the busiest part of the hour, but GitHub does not
+guarantee exact execution times. Scheduled workflows only run from the default
+branch and may be disabled after 60 days without repository activity when the
+repository is public.
+
+An hourly schedule creates about 720 Browserless sessions per 30-day month.
+Sessions are billed in 30-second units, so actual usage can exceed 720 units if
+checks regularly take longer than 30 seconds. Monitor the Browserless usage
+dashboard and reduce the frequency if needed.
+
+Loading stored monitoring history into the dashboard remains a separate
+implementation step.
 
 ## Quality Checks
 

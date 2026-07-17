@@ -1,0 +1,38 @@
+name: Monitor Marukyu catalog
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: matchamon-catalog-monitor
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  monitor:
+    name: Check aggregate availability
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Trigger the protected production checker
+        env:
+          MONITOR_SECRET: ${{ secrets.MONITOR_SECRET }}
+          MONITOR_URL: https://matcha-mon.vercel.app/api/monitor/check
+        run: |
+          if [[ -z "${MONITOR_SECRET}" ]]; then
+            echo "The MONITOR_SECRET repository secret is not configured."
+            exit 1
+          fi
+
+          curl \
+            --fail-with-body \
+            --silent \
+            --show-error \
+            --max-time 75 \
+            --request POST \
+            --header "Authorization: Bearer ${MONITOR_SECRET}" \
+            "${MONITOR_URL}"
