@@ -1,0 +1,165 @@
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+export const catalogObservationStatuses = [
+  "available",
+  "sold_out",
+  "unknown",
+] as const;
+
+export const catalogKnownStatuses = ["available", "sold_out"] as const;
+
+export const stockEventTypes = ["restock", "sold_out"] as const;
+
+export const catalogObservationStatus = pgEnum(
+  "catalog_observation_status",
+  catalogObservationStatuses,
+);
+
+export const catalogKnownStatus = pgEnum(
+  "catalog_known_status",
+  catalogKnownStatuses,
+);
+
+export const stockEventType = pgEnum("stock_event_type", stockEventTypes);
+
+export const catalogCheckRuns = pgTable(
+  "catalog_check_runs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    checkedAt: timestamp("checked_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+    status: catalogObservationStatus("status").notNull(),
+    productCount: integer("product_count"),
+    availableCount: integer("available_count"),
+    soldOutCount: integer("sold_out_count"),
+    errorCode: text("error_code"),
+    errorMessage: text("error_message"),
+  },
+  (table) => [
+    check(
+      "catalog_check_runs_result_shape_check",
+      sql`
+        (
+          ${table.status} = 'unknown'
+          and ${table.productCount} is null
+          and ${table.availableCount} is null
+          and ${table.soldOutCount} is null
+          and ${table.errorCode} is not null
+        )
+        or
+        (
+          ${table.status} = 'available'
+          and ${table.productCount} > 0
+          and ${table.availableCount} > 0
+          and ${table.soldOutCount} >= 0
+          and ${table.productCount} = ${table.availableCount} + ${table.soldOutCount}
+          and ${table.errorCode} is null
+          and ${table.errorMessage} is null
+        )
+        or
+        (
+          ${table.status} = 'sold_out'
+          and ${table.productCount} > 0
+          and ${table.availableCount} = 0
+          and ${table.soldOutCount} = ${table.productCount}
+          and ${table.errorCode} is null
+          and ${table.errorMessage} is null
+        )
+      `,
+    ),
+    index("catalog_check_runs_checked_at_idx").on(table.checkedAt.desc()),
+  ],
+).enableRLS();
+
+export const catalogState = pgTable(
+  "catalog_state",
+  {
+    id: smallint("id").default(1).primaryKey(),
+    latestObservation: catalogObservationStatus("latest_observation")
+      .default("unknown")
+      .notNull(),
+    lastKnownStatus: catalogKnownStatus("last_known_status"),
+    latestCheckRunId: uuid("latest_check_run_id").references(
+      () => catalogCheckRuns.id,
+      { onDelete: "restrict" },
+    ),
+    lastCheckedAt: timestamp("last_checked_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    lastSuccessfulCheckAt: timestamp("last_successful_check_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    updatedAt: timestamp("updated_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    check("catalog_state_singleton_check", sql`${table.id} = 1`),
+    check(
+      "catalog_state_latest_check_consistency_check",
+      sql`
+        (${table.latestCheckRunId} is null and ${table.lastCheckedAt} is null)
+        or
+        (${table.latestCheckRunId} is not null and ${table.lastCheckedAt} is not null)
+      `,
+    ),
+    check(
+      "catalog_state_last_known_consistency_check",
+      sql`
+        (${table.lastKnownStatus} is null and ${table.lastSuccessfulCheckAt} is null)
+        or
+        (${table.lastKnownStatus} is not null and ${table.lastSuccessfulCheckAt} is not null)
+      `,
+    ),
+  ],
+).enableRLS();
+
+export const stockEvents = pgTable(
+  "stock_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    checkRunId: uuid("check_run_id")
+      .notNull()
+      .references(() => catalogCheckRuns.id, { onDelete: "restrict" }),
+    eventType: stockEventType("event_type").notNull(),
+    detectedAt: timestamp("detected_at", {
+      mode: "date",
+      withTimezone: true,
+    }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("stock_events_check_run_id_unique").on(table.checkRunId),
+    index("stock_events_event_type_detected_at_idx").on(
+      table.eventType,
+      table.detectedAt.desc(),
+    ),
+  ],
+).enableRLS();
+
+export type CatalogCheckRun = typeof catalogCheckRuns.$inferSelect;
+export type NewCatalogCheckRun = typeof catalogCheckRuns.$inferInsert;
+export type CatalogState = typeof catalogState.$inferSelect;
+export type NewCatalogState = typeof catalogState.$inferInsert;
+export type StockEvent = typeof stockEvents.$inferSelect;
+export type NewStockEvent = typeof stockEvents.$inferInsert;

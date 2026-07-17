@@ -76,6 +76,47 @@ stealth endpoint without a residential proxy or automatic CAPTCHA solving. They
 close the remote session as soon as the aggregate result or an error is
 returned. Never commit the API token or place its value in `.env.example`.
 
+## Database Foundation
+
+The Drizzle schema stores website-level observations rather than individual
+products:
+
+- `catalog_check_runs` keeps every successful or failed aggregate check.
+- `catalog_state` separates the latest observation from the last known
+  successful availability state.
+- `stock_events` records transitions between fully sold out and available.
+
+The first successful check establishes a baseline. A restock event is only
+created after a later check changes the known state from `sold_out` to
+`available`. An `unknown` check never replaces the last known successful state.
+
+All three tables have Row Level Security enabled without browser-facing
+policies. Database access is reserved for server-side code.
+
+Copy `.env.example` to `.env.local` and provide two Supabase Postgres connection
+strings when database access is needed:
+
+- `DATABASE_URL` uses the transaction pooler for the Vercel runtime.
+- `DIRECT_DATABASE_URL` uses the direct connection for migrations. If the local
+  network cannot reach Supabase over IPv6, use the session pooler connection
+  string instead.
+
+After editing `src/db/schema.ts`, generate a migration:
+
+```bash
+npm run db:generate
+npm run db:check
+```
+
+Apply committed migrations to the configured database:
+
+```bash
+npm run db:migrate
+```
+
+The catalog checker is not connected to these tables yet. Persistence and
+transition detection are the next implementation step.
+
 ## Quality Checks
 
 ```bash
