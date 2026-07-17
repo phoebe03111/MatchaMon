@@ -1,0 +1,174 @@
+import "server-only";
+
+import { eq, sql } from "drizzle-orm";
+
+import { getDatabase, type MatchaMonDatabase } from "@/db/client";
+import {
+  catalogCheckRuns,
+  catalogState,
+  stockEvents,
+} from "@/db/schema";
+import type { MarukyuKoyamaenCatalogCheck } from "@/lib/catalog/marukyu-koyamaen-catalog";
+import {
+  getCatalogAvailabilityStatus,
+  getCatalogStockEventType,
+  type CatalogStockEventType,
+} from "@/lib/monitor/catalog-state";
+
+const CATALOG_STATE_ADVISORY_LOCK_KEY = 77_642_001;
+
+export type CatalogCheckFailure = Readonly<{
+  checkedAt: Date;
+  errorCode: string;
+  errorMessage?: string;
+}>;
+
+export type PersistedCatalogCheck = Readonly<{
+  checkRunId: string;
+  eventType: CatalogStockEventType | null;
+}>;
+
+function assertValidDate(value: Date) {
+  if (Number.isNaN(value.getTime())) {
+    throw new TypeError("A valid catalog check timestamp is required.");
+  }
+
+  return value;
+}
+
+function assertErrorCode(value: string) {
+  const errorCode = value.trim();
+
+  if (!errorCode) {
+    throw new TypeError("A catalog check failure requires an error code.");
+  }
+
+  return errorCode;
+}
+
+async function lockCatalogState(
+  transaction: Parameters<
+    Parameters<MatchaMonDatabase["transaction"]>[0]
+  >[0],
+) {
+  await transaction.execute(
+    sql`select pg_advisory_xact_lock(${CATALOG_STATE_ADVISORY_LOCK_KEY}::bigint)`,
+  );
+}
+
+export async function persistCatalogCheckSuccess(
+  check: MarukyuKoyamaenCatalogCheck,
+  database = getDatabase(),
+): Promise<PersistedCatalogCheck> {
+  const status = getCatalogAvailabilityStatus(check);
+  const checkedAt = assertValidDate(new Date(check.checkedAt));
+
+  return database.transaction(async (transaction) => {
+    await lockCatalogState(transaction);
+
+    const [previousState] = await transaction
+      .select({ lastKnownStatus: catalogState.lastKnownStatus })
+      .from(catalogState)
+      .where(eq(catalogState.id, 1))
+      .limit(1);
+    const [checkRun] = await transaction
+      .insert(catalogCheckRuns)
+      .values({
+        checkedAt,
+        status,
+        productCount: check.productCount,
+        availableCount: check.availableCount,
+        soldOutCount: check.soldOutCount,
+      })
+      .returning({ id: catalogCheckRuns.id });
+
+    if (!checkRun) {
+      throw new Error("The successful catalog check was not persisted.");
+    }
+
+    const eventType = getCatalogStockEventType(
+      previousState?.lastKnownStatus ?? null,
+      status,
+    );
+
+    if (eventType) {
+      await transaction.insert(stockEvents).values({
+        checkRunId: checkRun.id,
+        eventType,
+        detectedAt: checkedAt,
+      });
+    }
+
+    await transaction
+      .insert(catalogState)
+      .values({
+        id: 1,
+        latestObservation: status,
+        lastKnownStatus: status,
+        latestCheckRunId: checkRun.id,
+        lastCheckedAt: checkedAt,
+        lastSuccessfulCheckAt: checkedAt,
+        updatedAt: checkedAt,
+      })
+      .onConflictDoUpdate({
+        target: catalogState.id,
+        set: {
+          latestObservation: status,
+          lastKnownStatus: status,
+          latestCheckRunId: checkRun.id,
+          lastCheckedAt: checkedAt,
+          lastSuccessfulCheckAt: checkedAt,
+          updatedAt: checkedAt,
+        },
+      });
+
+    return { checkRunId: checkRun.id, eventType };
+  });
+}
+
+export async function persistCatalogCheckFailure(
+  failure: CatalogCheckFailure,
+  database = getDatabase(),
+) {
+  const checkedAt = assertValidDate(failure.checkedAt);
+  const errorCode = assertErrorCode(failure.errorCode);
+
+  return database.transaction(async (transaction) => {
+    await lockCatalogState(transaction);
+
+    const [checkRun] = await transaction
+      .insert(catalogCheckRuns)
+      .values({
+        checkedAt,
+        status: "unknown",
+        errorCode,
+        errorMessage: failure.errorMessage,
+      })
+      .returning({ id: catalogCheckRuns.id });
+
+    if (!checkRun) {
+      throw new Error("The failed catalog check was not persisted.");
+    }
+
+    await transaction
+      .insert(catalogState)
+      .values({
+        id: 1,
+        latestObservation: "unknown",
+        latestCheckRunId: checkRun.id,
+        lastCheckedAt: checkedAt,
+        updatedAt: checkedAt,
+      })
+      .onConflictDoUpdate({
+        target: catalogState.id,
+        set: {
+          latestObservation: "unknown",
+          latestCheckRunId: checkRun.id,
+          lastCheckedAt: checkedAt,
+          updatedAt: checkedAt,
+        },
+      });
+
+    return { checkRunId: checkRun.id };
+  });
+}

@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  persistCatalogCheckFailure,
+  persistCatalogCheckSuccess,
+} from "@/db/catalog-monitor";
 import { checkMarukyuKoyamaenCatalogWithBrowserless } from "@/lib/catalog/browserless-marukyu-koyamaen-catalog";
 import {
   MarukyuKoyamaenCatalogError,
@@ -11,11 +15,20 @@ vi.mock("@/lib/catalog/browserless-marukyu-koyamaen-catalog", () => {
   };
 });
 
+vi.mock("@/db/catalog-monitor", () => {
+  return {
+    persistCatalogCheckFailure: vi.fn(),
+    persistCatalogCheckSuccess: vi.fn(),
+  };
+});
+
 import { POST } from "@/app/api/monitor/check/route";
 
 const checkCatalogMock = vi.mocked(
   checkMarukyuKoyamaenCatalogWithBrowserless,
 );
+const persistFailureMock = vi.mocked(persistCatalogCheckFailure);
+const persistSuccessMock = vi.mocked(persistCatalogCheckSuccess);
 const endpointUrl = "http://localhost/api/monitor/check";
 
 function createRequest(secret?: string) {
@@ -28,11 +41,14 @@ function createRequest(secret?: string) {
 function configureMonitor() {
   vi.stubEnv("MONITOR_SECRET", "test-monitor-secret");
   vi.stubEnv("BROWSERLESS_API_TOKEN", "test-browserless-token");
+  vi.stubEnv("DATABASE_URL", "postgresql://test:test@localhost:5432/test");
 }
 
 describe("POST /api/monitor/check", () => {
   beforeEach(() => {
     checkCatalogMock.mockReset();
+    persistFailureMock.mockReset();
+    persistSuccessMock.mockReset();
   });
 
   afterEach(() => {
@@ -56,6 +72,21 @@ describe("POST /api/monitor/check", () => {
   it("stays unavailable when BROWSERLESS_API_TOKEN is not configured", async () => {
     vi.stubEnv("MONITOR_SECRET", "test-monitor-secret");
     vi.stubEnv("BROWSERLESS_API_TOKEN", "");
+
+    const response = await POST(createRequest("test-monitor-secret"));
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: false,
+      error: { code: "monitor_not_configured" },
+    });
+    expect(checkCatalogMock).not.toHaveBeenCalled();
+  });
+
+  it("stays unavailable when DATABASE_URL is not configured", async () => {
+    vi.stubEnv("MONITOR_SECRET", "test-monitor-secret");
+    vi.stubEnv("BROWSERLESS_API_TOKEN", "test-browserless-token");
+    vi.stubEnv("DATABASE_URL", "");
 
     const response = await POST(createRequest("test-monitor-secret"));
 
@@ -109,6 +140,15 @@ describe("POST /api/monitor/check", () => {
     expect(checkCatalogMock).toHaveBeenCalledWith({
       apiToken: "test-browserless-token",
     });
+    expect(persistSuccessMock).toHaveBeenCalledWith({
+      catalogUrl:
+        "https://www.marukyu-koyamaen.co.jp/english/shop/products/catalog/matcha/principal",
+      checkedAt: "2026-07-16T22:00:00.000Z",
+      productCount: 11,
+      availableCount: 0,
+      soldOutCount: 11,
+      anythingAvailable: false,
+    });
   });
 
   it("reports a Cloudflare challenge as a blocked source", async () => {
@@ -125,6 +165,11 @@ describe("POST /api/monitor/check", () => {
     await expect(response.json()).resolves.toMatchObject({
       ok: false,
       error: { code: "source_blocked" },
+    });
+    expect(persistFailureMock).toHaveBeenCalledWith({
+      checkedAt: expect.any(Date),
+      errorCode: "cloudflare_challenge",
+      errorMessage: "Blocked by Cloudflare.",
     });
   });
 
@@ -146,5 +191,38 @@ describe("POST /api/monitor/check", () => {
         message: "The remote browser service is unavailable.",
       },
     });
+    expect(persistFailureMock).toHaveBeenCalledWith({
+      checkedAt: expect.any(Date),
+      errorCode: "browser_service_unavailable",
+      errorMessage: "Provider failure details.",
+    });
+  });
+
+  it("does not report success when the catalog result cannot be persisted", async () => {
+    configureMonitor();
+    checkCatalogMock.mockResolvedValue({
+      catalogUrl: "https://example.com/catalog",
+      checkedAt: "2026-07-16T22:00:00.000Z",
+      productCount: 11,
+      availableCount: 2,
+      soldOutCount: 9,
+      anythingAvailable: true,
+    });
+    persistSuccessMock.mockRejectedValue(new Error("Database unavailable."));
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+
+    const response = await POST(createRequest("test-monitor-secret"));
+
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      ok: false,
+      error: {
+        code: "persistence_failed",
+        message: "The catalog result could not be saved.",
+      },
+    });
+    expect(consoleError).toHaveBeenCalledOnce();
   });
 });

@@ -4,8 +4,8 @@ MatchaMon is a portfolio side project for monitoring Marukyu Koyamaen Principal
 Matcha availability and visualizing its restock rhythm.
 
 The current prototype includes a responsive dashboard, preview-only UI states,
-and a server-side catalog checker. Dashboard data remains mocked until the
-checker is connected to persistence in a later phase.
+and a server-side catalog checker with aggregate persistence. Dashboard data
+remains mocked until it is connected to the stored monitoring history.
 
 ## Requirements
 
@@ -36,9 +36,10 @@ curl --request POST \
   https://<deployment>/api/monitor/check
 ```
 
-The endpoint opens one remote browser session and returns only aggregate
-availability. It does not persist results, run on a schedule, enable a
-residential proxy, solve CAPTCHAs automatically, or retry a blocked request.
+The endpoint opens one remote browser session, persists the aggregate result,
+and returns it only after the database transaction succeeds. It does not run on
+a schedule, enable a residential proxy, solve CAPTCHAs automatically, or retry
+a blocked request.
 
 ## Browser Catalog Probe
 
@@ -74,7 +75,8 @@ npm run probe:catalog:browserless
 The remote probe and protected API endpoint use Browserless's San Francisco
 stealth endpoint without a residential proxy or automatic CAPTCHA solving. They
 close the remote session as soon as the aggregate result or an error is
-returned. Never commit the API token or place its value in `.env.example`.
+returned. The command-line probe does not persist its result; the protected API
+endpoint does. Never commit the API token or place its value in `.env.example`.
 
 ## Database Foundation
 
@@ -114,8 +116,10 @@ Apply committed migrations to the configured database:
 npm run db:migrate
 ```
 
-The catalog checker is not connected to these tables yet. Persistence and
-transition detection are the next implementation step.
+The protected catalog checker writes successful and failed attempts to these
+tables in one transaction. Concurrent checks share a transaction-level lock so
+that one availability transition cannot create duplicate events. Scheduling and
+loading this history into the dashboard remain separate implementation steps.
 
 ## Quality Checks
 

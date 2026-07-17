@@ -2,6 +2,10 @@ import { timingSafeEqual } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
+import {
+  persistCatalogCheckFailure,
+  persistCatalogCheckSuccess,
+} from "@/db/catalog-monitor";
 import { checkMarukyuKoyamaenCatalogWithBrowserless } from "@/lib/catalog/browserless-marukyu-koyamaen-catalog";
 import {
   MarukyuKoyamaenCatalogError,
@@ -38,11 +42,93 @@ function jsonResponse(body: unknown, status: number, headers?: HeadersInit) {
   });
 }
 
+function persistenceErrorResponse() {
+  return jsonResponse(
+    {
+      ok: false,
+      error: {
+        code: "persistence_failed",
+        message: "The catalog result could not be saved.",
+      },
+    },
+    500,
+  );
+}
+
+async function saveCatalogFailure(error: unknown) {
+  const isCatalogError = error instanceof MarukyuKoyamaenCatalogError;
+
+  await persistCatalogCheckFailure({
+    checkedAt: new Date(),
+    errorCode: isCatalogError ? error.code : "internal_error",
+    errorMessage: isCatalogError
+      ? error.message
+      : "The catalog check failed unexpectedly.",
+  });
+}
+
+function catalogErrorResponse(error: unknown) {
+  if (
+    error instanceof MarukyuKoyamaenCatalogError &&
+    error.code === "cloudflare_challenge"
+  ) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: {
+          code: "source_blocked",
+          message:
+            "Marukyu Koyamaen blocked the request with a Cloudflare security challenge.",
+        },
+      },
+      503,
+    );
+  }
+
+  if (error instanceof MarukyuKoyamaenCatalogError) {
+    if (error.code === "browser_service_unavailable") {
+      return jsonResponse(
+        {
+          ok: false,
+          error: {
+            code: "browser_unavailable",
+            message: "The remote browser service is unavailable.",
+          },
+        },
+        502,
+      );
+    }
+
+    return jsonResponse(
+      {
+        ok: false,
+        error: {
+          code: "source_unavailable",
+          message: error.message,
+        },
+      },
+      502,
+    );
+  }
+
+  return jsonResponse(
+    {
+      ok: false,
+      error: {
+        code: "internal_error",
+        message: "The monitor probe failed unexpectedly.",
+      },
+    },
+    500,
+  );
+}
+
 export async function POST(request: Request) {
   const monitorSecret = process.env.MONITOR_SECRET;
   const browserlessApiToken = process.env.BROWSERLESS_API_TOKEN?.trim();
+  const databaseUrl = process.env.DATABASE_URL?.trim();
 
-  if (!monitorSecret || !browserlessApiToken) {
+  if (!monitorSecret || !browserlessApiToken || !databaseUrl) {
     return jsonResponse(
       {
         ok: false,
@@ -71,65 +157,32 @@ export async function POST(request: Request) {
     );
   }
 
+  let result;
+
   try {
-    const result = await checkMarukyuKoyamaenCatalogWithBrowserless({
+    result = await checkMarukyuKoyamaenCatalogWithBrowserless({
       apiToken: browserlessApiToken,
     });
-
-    return jsonResponse({ ok: true, result }, 200);
   } catch (error) {
-    if (
-      error instanceof MarukyuKoyamaenCatalogError &&
-      error.code === "cloudflare_challenge"
-    ) {
-      return jsonResponse(
-        {
-          ok: false,
-          error: {
-            code: "source_blocked",
-            message:
-              "Marukyu Koyamaen blocked the request with a Cloudflare security challenge.",
-          },
-        },
-        503,
+    try {
+      await saveCatalogFailure(error);
+    } catch (persistenceError) {
+      console.error(
+        "Failed to persist a catalog monitoring failure.",
+        persistenceError,
       );
+      return persistenceErrorResponse();
     }
 
-    if (error instanceof MarukyuKoyamaenCatalogError) {
-      if (error.code === "browser_service_unavailable") {
-        return jsonResponse(
-          {
-            ok: false,
-            error: {
-              code: "browser_unavailable",
-              message: "The remote browser service is unavailable.",
-            },
-          },
-          502,
-        );
-      }
-
-      return jsonResponse(
-        {
-          ok: false,
-          error: {
-            code: "source_unavailable",
-            message: error.message,
-          },
-        },
-        502,
-      );
-    }
-
-    return jsonResponse(
-      {
-        ok: false,
-        error: {
-          code: "internal_error",
-          message: "The monitor probe failed unexpectedly.",
-        },
-      },
-      500,
-    );
+    return catalogErrorResponse(error);
   }
+
+  try {
+    await persistCatalogCheckSuccess(result);
+  } catch (error) {
+    console.error("Failed to persist a successful catalog check.", error);
+    return persistenceErrorResponse();
+  }
+
+  return jsonResponse({ ok: true, result }, 200);
 }
