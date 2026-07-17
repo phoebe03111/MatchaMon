@@ -1,25 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { checkMarukyuKoyamaenCatalogWithBrowserless } from "@/lib/catalog/browserless-marukyu-koyamaen-catalog";
 import {
-  checkMarukyuKoyamaenCatalog,
   MarukyuKoyamaenCatalogError,
 } from "@/lib/catalog/marukyu-koyamaen-catalog";
 
-vi.mock("@/lib/catalog/marukyu-koyamaen-catalog", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("@/lib/catalog/marukyu-koyamaen-catalog")
-    >();
-
+vi.mock("@/lib/catalog/browserless-marukyu-koyamaen-catalog", () => {
   return {
-    ...actual,
-    checkMarukyuKoyamaenCatalog: vi.fn(),
+    checkMarukyuKoyamaenCatalogWithBrowserless: vi.fn(),
   };
 });
 
 import { POST } from "@/app/api/monitor/check/route";
 
-const checkCatalogMock = vi.mocked(checkMarukyuKoyamaenCatalog);
+const checkCatalogMock = vi.mocked(
+  checkMarukyuKoyamaenCatalogWithBrowserless,
+);
 const endpointUrl = "http://localhost/api/monitor/check";
 
 function createRequest(secret?: string) {
@@ -27,6 +23,11 @@ function createRequest(secret?: string) {
     method: "POST",
     headers: secret ? { Authorization: `Bearer ${secret}` } : undefined,
   });
+}
+
+function configureMonitor() {
+  vi.stubEnv("MONITOR_SECRET", "test-monitor-secret");
+  vi.stubEnv("BROWSERLESS_API_TOKEN", "test-browserless-token");
 }
 
 describe("POST /api/monitor/check", () => {
@@ -40,6 +41,7 @@ describe("POST /api/monitor/check", () => {
 
   it("stays unavailable when MONITOR_SECRET is not configured", async () => {
     vi.stubEnv("MONITOR_SECRET", "");
+    vi.stubEnv("BROWSERLESS_API_TOKEN", "test-browserless-token");
 
     const response = await POST(createRequest());
 
@@ -51,8 +53,22 @@ describe("POST /api/monitor/check", () => {
     expect(checkCatalogMock).not.toHaveBeenCalled();
   });
 
-  it("rejects a request without the configured bearer secret", async () => {
+  it("stays unavailable when BROWSERLESS_API_TOKEN is not configured", async () => {
     vi.stubEnv("MONITOR_SECRET", "test-monitor-secret");
+    vi.stubEnv("BROWSERLESS_API_TOKEN", "");
+
+    const response = await POST(createRequest("test-monitor-secret"));
+
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: false,
+      error: { code: "monitor_not_configured" },
+    });
+    expect(checkCatalogMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a request without the configured bearer secret", async () => {
+    configureMonitor();
 
     const response = await POST(createRequest("wrong-secret"));
 
@@ -66,7 +82,7 @@ describe("POST /api/monitor/check", () => {
   });
 
   it("returns the aggregate catalog result for an authorized request", async () => {
-    vi.stubEnv("MONITOR_SECRET", "test-monitor-secret");
+    configureMonitor();
     checkCatalogMock.mockResolvedValue({
       catalogUrl:
         "https://www.marukyu-koyamaen.co.jp/english/shop/products/catalog/matcha/principal",
@@ -90,10 +106,13 @@ describe("POST /api/monitor/check", () => {
       },
     });
     expect(checkCatalogMock).toHaveBeenCalledOnce();
+    expect(checkCatalogMock).toHaveBeenCalledWith({
+      apiToken: "test-browserless-token",
+    });
   });
 
   it("reports a Cloudflare challenge as a blocked source", async () => {
-    vi.stubEnv("MONITOR_SECRET", "test-monitor-secret");
+    configureMonitor();
     checkCatalogMock.mockRejectedValue(
       new MarukyuKoyamaenCatalogError("Blocked by Cloudflare.", {
         code: "cloudflare_challenge",
@@ -106,6 +125,26 @@ describe("POST /api/monitor/check", () => {
     await expect(response.json()).resolves.toMatchObject({
       ok: false,
       error: { code: "source_blocked" },
+    });
+  });
+
+  it("reports a Browserless failure without exposing provider details", async () => {
+    configureMonitor();
+    checkCatalogMock.mockRejectedValue(
+      new MarukyuKoyamaenCatalogError("Provider failure details.", {
+        code: "browser_service_unavailable",
+      }),
+    );
+
+    const response = await POST(createRequest("test-monitor-secret"));
+
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toEqual({
+      ok: false,
+      error: {
+        code: "browser_unavailable",
+        message: "The remote browser service is unavailable.",
+      },
     });
   });
 });

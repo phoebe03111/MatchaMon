@@ -26,8 +26,9 @@ Open [http://localhost:3000](http://localhost:3000) in a browser.
 
 ## Manual Catalog Probe
 
-Set a long, random `MONITOR_SECRET` in the deployment environment, then make an
-authorized request to test whether that environment can reach the catalog:
+Set a long, random `MONITOR_SECRET` and a `BROWSERLESS_API_TOKEN` in the
+deployment environment, then make an authorized request to run one catalog
+check through Browserless stealth mode:
 
 ```bash
 curl --request POST \
@@ -35,9 +36,45 @@ curl --request POST \
   https://<deployment>/api/monitor/check
 ```
 
-The endpoint performs one uncached catalog request and returns only aggregate
-availability. It does not persist results, run on a schedule, or retry a blocked
-request.
+The endpoint opens one remote browser session and returns only aggregate
+availability. It does not persist results, run on a schedule, enable a
+residential proxy, solve CAPTCHAs automatically, or retry a blocked request.
+
+## Browser Catalog Probe
+
+When a server request is blocked by the source site's security challenge, use a
+local Google Chrome window to verify that the catalog can still be checked by a
+real browser:
+
+```bash
+npm run probe:catalog:browser
+```
+
+The probe opens Chrome with a dedicated MatchaMon profile. If a security check
+appears, complete it in the opened window within two minutes. The terminal then
+prints the same aggregate availability result used by the server checker.
+
+The dedicated browser profile is stored in `.matchamon/`, is excluded from Git,
+and is separate from the Chrome profile used for everyday browsing. This probe
+does not persist a catalog result or run on a schedule.
+
+### Remote Browserless Probe
+
+To run the production checker from the command line, create a free
+[Browserless](https://www.browserless.io/) account and copy the API token from
+its dashboard. Load the token into the current shell without placing it in shell
+history:
+
+```bash
+read -s "BROWSERLESS_API_TOKEN?Paste Browserless API token: "; echo
+export BROWSERLESS_API_TOKEN
+npm run probe:catalog:browserless
+```
+
+The remote probe and protected API endpoint use Browserless's San Francisco
+stealth endpoint without a residential proxy or automatic CAPTCHA solving. They
+close the remote session as soon as the aggregate result or an error is
+returned. Never commit the API token or place its value in `.env.example`.
 
 ## Quality Checks
 

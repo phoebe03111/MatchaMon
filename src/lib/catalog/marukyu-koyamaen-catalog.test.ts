@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { MARUKYU_KOYAMAEN_CATALOG_URL } from "@/lib/catalog/constants";
 import {
-  checkMarukyuKoyamaenCatalog,
   parseMarukyuKoyamaenCatalog,
+  summarizeMarukyuKoyamaenCatalog,
 } from "@/lib/catalog/marukyu-koyamaen-catalog";
 
 const catalogFixtureUrl = new URL(
@@ -60,23 +60,15 @@ describe("parseMarukyuKoyamaenCatalog", () => {
   });
 });
 
-describe("checkMarukyuKoyamaenCatalog", () => {
-  it("fetches the catalog once and returns only the aggregate availability signal", async () => {
+describe("summarizeMarukyuKoyamaenCatalog", () => {
+  it("creates the aggregate result shared by HTTP and browser transports", async () => {
     const html = await readFile(catalogFixtureUrl, "utf8");
-    const fetcher = vi.fn(async () =>
-      Promise.resolve(
-        new Response(html, {
-          headers: { "content-type": "text/html; charset=UTF-8" },
-        }),
-      ),
-    );
 
-    await expect(
-      checkMarukyuKoyamaenCatalog({
-        fetcher: fetcher as typeof fetch,
+    expect(
+      summarizeMarukyuKoyamaenCatalog(html, {
         now: () => new Date("2026-07-16T18:00:00.000Z"),
       }),
-    ).resolves.toEqual({
+    ).toEqual({
       catalogUrl: MARUKYU_KOYAMAEN_CATALOG_URL,
       checkedAt: "2026-07-16T18:00:00.000Z",
       productCount: 2,
@@ -84,40 +76,5 @@ describe("checkMarukyuKoyamaenCatalog", () => {
       soldOutCount: 1,
       anythingAvailable: true,
     });
-    expect(fetcher).toHaveBeenCalledOnce();
-    expect(fetcher).toHaveBeenCalledWith(
-      MARUKYU_KOYAMAEN_CATALOG_URL,
-      expect.objectContaining({ cache: "no-store" }),
-    );
-  });
-
-  it("surfaces an HTTP failure without retrying", async () => {
-    const fetcher = vi.fn(async () =>
-      Promise.resolve(new Response("Forbidden", { status: 403 })),
-    );
-
-    await expect(
-      checkMarukyuKoyamaenCatalog({ fetcher: fetcher as typeof fetch }),
-    ).rejects.toThrow("HTTP 403");
-    expect(fetcher).toHaveBeenCalledOnce();
-  });
-
-  it("identifies a Cloudflare challenge response", async () => {
-    const fetcher = vi.fn(async () =>
-      Promise.resolve(
-        new Response("Just a moment...", {
-          status: 403,
-          headers: {
-            "cf-mitigated": "challenge",
-            "content-type": "text/html; charset=UTF-8",
-          },
-        }),
-      ),
-    );
-
-    await expect(
-      checkMarukyuKoyamaenCatalog({ fetcher: fetcher as typeof fetch }),
-    ).rejects.toThrow("Cloudflare security verification challenge");
-    expect(fetcher).toHaveBeenCalledOnce();
   });
 });

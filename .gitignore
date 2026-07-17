@@ -17,6 +17,9 @@
 /marukyu-catalog*.html
 /marukyu-catelog*.html
 
+# local browser automation profile
+/.matchamon/
+
 # next.js
 /.next/
 /out/

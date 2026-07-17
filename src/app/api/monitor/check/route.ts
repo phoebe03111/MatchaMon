@@ -2,13 +2,14 @@ import { timingSafeEqual } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
+import { checkMarukyuKoyamaenCatalogWithBrowserless } from "@/lib/catalog/browserless-marukyu-koyamaen-catalog";
 import {
-  checkMarukyuKoyamaenCatalog,
   MarukyuKoyamaenCatalogError,
 } from "@/lib/catalog/marukyu-koyamaen-catalog";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 function getBearerToken(request: Request) {
   const authorization = request.headers.get("authorization");
@@ -39,8 +40,9 @@ function jsonResponse(body: unknown, status: number, headers?: HeadersInit) {
 
 export async function POST(request: Request) {
   const monitorSecret = process.env.MONITOR_SECRET;
+  const browserlessApiToken = process.env.BROWSERLESS_API_TOKEN?.trim();
 
-  if (!monitorSecret) {
+  if (!monitorSecret || !browserlessApiToken) {
     return jsonResponse(
       {
         ok: false,
@@ -70,7 +72,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await checkMarukyuKoyamaenCatalog();
+    const result = await checkMarukyuKoyamaenCatalogWithBrowserless({
+      apiToken: browserlessApiToken,
+    });
 
     return jsonResponse({ ok: true, result }, 200);
   } catch (error) {
@@ -92,6 +96,19 @@ export async function POST(request: Request) {
     }
 
     if (error instanceof MarukyuKoyamaenCatalogError) {
+      if (error.code === "browser_service_unavailable") {
+        return jsonResponse(
+          {
+            ok: false,
+            error: {
+              code: "browser_unavailable",
+              message: "The remote browser service is unavailable.",
+            },
+          },
+          502,
+        );
+      }
+
       return jsonResponse(
         {
           ok: false,

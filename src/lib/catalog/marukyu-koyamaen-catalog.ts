@@ -5,8 +5,6 @@ import { MARUKYU_KOYAMAEN_CATALOG_URL } from "@/lib/catalog/constants";
 const PRODUCT_PATH_PATTERN =
   /^\/english\/shop\/products\/([a-z0-9]+)\/?$/i;
 const SOLD_OUT_PATTERN = /(?:^|\s)sold\s+out(?:\s|$)/i;
-const DEFAULT_TIMEOUT_MS = 10_000;
-
 type CheerioSelection = ReturnType<CheerioAPI>;
 
 export type MarukyuKoyamaenCatalogProduct = Readonly<{
@@ -25,14 +23,13 @@ export type MarukyuKoyamaenCatalogCheck = Readonly<{
   anythingAvailable: boolean;
 }>;
 
-export type MarukyuKoyamaenCheckerOptions = Readonly<{
+export type MarukyuKoyamaenCatalogSummaryOptions = Readonly<{
   catalogUrl?: string;
-  fetcher?: typeof fetch;
   now?: () => Date;
-  timeoutMs?: number;
 }>;
 
 export type MarukyuKoyamaenCatalogErrorCode =
+  | "browser_service_unavailable"
   | "catalog_check_failed"
   | "cloudflare_challenge";
 
@@ -285,59 +282,13 @@ export function parseMarukyuKoyamaenCatalog(
   return [...products.values()];
 }
 
-export async function checkMarukyuKoyamaenCatalog(
-  options: MarukyuKoyamaenCheckerOptions = {},
-): Promise<MarukyuKoyamaenCatalogCheck> {
+export function summarizeMarukyuKoyamaenCatalog(
+  html: string,
+  options: MarukyuKoyamaenCatalogSummaryOptions = {},
+): MarukyuKoyamaenCatalogCheck {
   const catalogUrl = options.catalogUrl ?? MARUKYU_KOYAMAEN_CATALOG_URL;
-  const fetcher = options.fetcher ?? fetch;
   const now = options.now ?? (() => new Date());
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  let response: Response;
-
-  try {
-    response = await fetcher(catalogUrl, {
-      cache: "no-store",
-      headers: {
-        Accept: "text/html,application/xhtml+xml",
-        "Accept-Language": "en-US,en;q=0.9",
-        "User-Agent": "MatchaMon/0.1 (personal availability checker)",
-      },
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (error) {
-    throw new MarukyuKoyamaenCatalogError(
-      "The Marukyu Koyamaen catalog request failed.",
-      { cause: error },
-    );
-  }
-
-  if (response.headers.get("cf-mitigated") === "challenge") {
-    throw new MarukyuKoyamaenCatalogError(
-      "The Marukyu Koyamaen catalog request was blocked by a Cloudflare security verification challenge.",
-      { code: "cloudflare_challenge" },
-    );
-  }
-
-  if (!response.ok) {
-    throw new MarukyuKoyamaenCatalogError(
-      `The Marukyu Koyamaen catalog returned HTTP ${response.status}.`,
-    );
-  }
-
-  const contentType = response.headers.get("content-type") ?? "";
-
-  if (!contentType.toLowerCase().includes("text/html")) {
-    throw new MarukyuKoyamaenCatalogError(
-      `The Marukyu Koyamaen catalog returned an unexpected content type: ${
-        contentType || "unknown"
-      }.`,
-    );
-  }
-
-  const products = parseMarukyuKoyamaenCatalog(
-    await response.text(),
-    catalogUrl,
-  );
+  const products = parseMarukyuKoyamaenCatalog(html, catalogUrl);
   const availableCount = products.filter(
     (product) => product.status === "in_stock",
   ).length;
