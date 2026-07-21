@@ -2,11 +2,10 @@ import {
   MOCK_CATALOG_URL,
   MOCK_LAST_CHECKED_AT,
   MOCK_LAST_CHECKED_LABEL,
-  mockProducts,
+  mockAvailabilityCounts,
   mockRestockStatusViewModel,
 } from "@/lib/mock-data";
 import type {
-  MatchaProduct,
   RestockOverview,
   RestockStatusViewModel,
   RestockTrendsViewModel,
@@ -30,15 +29,15 @@ export const dashboardPreviewScenarioKeys = [
 export type DashboardPreviewScenarioKey =
   (typeof dashboardPreviewScenarioKeys)[number];
 
-const soldOutProducts = mockProducts.map((product) => ({
-  ...product,
-  status: "sold_out" as const,
-})) satisfies readonly MatchaProduct[];
+const soldOutCounts = {
+  productCount: mockAvailabilityCounts.productCount,
+  availableCount: 0,
+  soldOutCount: mockAvailabilityCounts.productCount,
+} as const;
 
 const quietRestockOverview = {
   detectedToday: false,
   eventsToday: 0,
-  productsDetected: 0,
   lastDetectedAt: "2026-07-14T17:05:00.000Z",
   lastDetectedLabel: "Jul 14, 10:05 AM PDT",
 } as const satisfies RestockOverview;
@@ -47,26 +46,38 @@ export const dashboardStatusScenarios = {
   restocked: mockRestockStatusViewModel,
   quiet: {
     checkStatus: "success",
+    latestObservation: "sold_out",
+    lastKnownStatus: "sold_out",
     catalogUrl: MOCK_CATALOG_URL,
     lastCheckedAt: MOCK_LAST_CHECKED_AT,
     lastCheckedLabel: MOCK_LAST_CHECKED_LABEL,
-    products: soldOutProducts,
+    lastSuccessfulCheckAt: MOCK_LAST_CHECKED_AT,
+    lastSuccessfulCheckLabel: MOCK_LAST_CHECKED_LABEL,
+    counts: soldOutCounts,
     restockOverview: quietRestockOverview,
   },
   checking: {
     checkStatus: "checking",
+    latestObservation: "available",
+    lastKnownStatus: "available",
     catalogUrl: MOCK_CATALOG_URL,
     lastCheckedAt: "2026-07-16T16:45:00.000Z",
     lastCheckedLabel: "Jul 16, 9:45 AM PDT",
-    products: mockProducts,
+    lastSuccessfulCheckAt: "2026-07-16T16:45:00.000Z",
+    lastSuccessfulCheckLabel: "Jul 16, 9:45 AM PDT",
+    counts: mockAvailabilityCounts,
     restockOverview: quietRestockOverview,
   },
   error: {
     checkStatus: "error",
+    latestObservation: "unknown",
+    lastKnownStatus: "available",
     catalogUrl: MOCK_CATALOG_URL,
     lastCheckedAt: "2026-07-16T16:45:00.000Z",
     lastCheckedLabel: "Jul 16, 9:45 AM PDT",
-    products: mockProducts,
+    lastSuccessfulCheckAt: "2026-07-16T15:45:00.000Z",
+    lastSuccessfulCheckLabel: "Jul 16, 8:45 AM PDT",
+    counts: mockAvailabilityCounts,
     restockOverview: quietRestockOverview,
   },
 } as const satisfies Record<

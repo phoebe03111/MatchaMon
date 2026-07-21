@@ -60,7 +60,7 @@ export function RestockTrendsSection({
                 Not enough history yet.
               </h3>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-                This fictional sample has {viewModel.totalEvents} grouped event
+                MatchaMon has observed {viewModel.totalEvents} restock event
                 {viewModel.totalEvents === 1 ? "" : "s"} across {" "}
                 {viewModel.observationWeeks} week
                 {viewModel.observationWeeks === 1 ? "" : "s"}. The trend view
@@ -114,7 +114,7 @@ export function RestockTrendsSection({
             variant="outline"
             className="border-matcha/25 bg-paper/60 text-matcha-deep"
           >
-            Six-week mock sample
+            {restockPatternSummary.observationWeeks}-week history
           </Badge>
           <h2
             id="restock-rhythm-heading"
@@ -129,7 +129,8 @@ export function RestockTrendsSection({
         </div>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Activity className="size-4 text-matcha" aria-hidden="true" />
-          {restockPatternSummary.totalEvents} grouped mock events
+          {restockPatternSummary.totalEvents} restock event
+          {restockPatternSummary.totalEvents === 1 ? "" : "s"}
         </div>
       </div>
 
@@ -140,15 +141,15 @@ export function RestockTrendsSection({
               Detections by weekday
             </CardTitle>
             <CardDescription className="max-w-xl leading-6">
-              Counts represent grouped mock restock events, not individual
-              products.
+              Counts represent catalog-level restock transitions, not
+              individual products.
             </CardDescription>
           </CardHeader>
           <CardContent className="px-3 pt-4 pb-6 sm:px-6 sm:pb-8">
             <RestockWeekdayChart data={weekdayRestocks} />
             <p className="px-3 text-xs leading-5 text-muted-foreground sm:px-2">
-              Tuesday is the busiest day in this fictional sample; days without
-              a bar had no observed mock events.
+              {restockPatternSummary.mostActiveWeekday} is the busiest observed
+              day so far; days without a bar had no detected restock events.
             </p>
           </CardContent>
         </Card>

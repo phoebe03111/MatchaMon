@@ -28,7 +28,7 @@ export function PatternInsights({ summary }: PatternInsightsProps) {
           A small rhythm is taking shape.
         </CardTitle>
         <CardDescription className="mt-2 leading-6 text-paper/65">
-          A readable summary of this fictional observation window.
+          A readable summary of the observed restock history.
         </CardDescription>
       </CardHeader>
       <CardContent className="px-6 pb-6 sm:px-7 sm:pb-7">
@@ -46,8 +46,7 @@ export function PatternInsights({ summary }: PatternInsightsProps) {
                 {summary.mostActiveWeekday}
               </dd>
               <p className="mt-0.5 text-xs text-paper/55">
-                {summary.mostActiveWeekdayCount} of {summary.totalEvents} mock
-                events
+                {summary.mostActiveWeekdayCount} of {summary.totalEvents} events
               </p>
             </div>
           </div>
@@ -64,8 +63,7 @@ export function PatternInsights({ summary }: PatternInsightsProps) {
                 {summary.commonTimeWindow}
               </dd>
               <p className="mt-0.5 text-xs text-paper/55">
-                {summary.commonTimeWindowCount} of {summary.totalEvents} mock
-                events
+                {summary.commonTimeWindowCount} of {summary.totalEvents} events
               </p>
             </div>
           </div>
@@ -79,16 +77,18 @@ export function PatternInsights({ summary }: PatternInsightsProps) {
             <div>
               <dt className="text-xs text-paper/55">Observation span</dt>
               <dd className="mt-1 text-lg font-semibold text-paper">
-                {summary.observationWeeks} weeks
+                {summary.observationWeeks} week
+                {summary.observationWeeks === 1 ? "" : "s"}
               </dd>
               <p className="mt-0.5 text-xs text-paper/55">
-                {summary.totalEvents} grouped mock restocks
+                {summary.totalEvents} catalog-level restock
+                {summary.totalEvents === 1 ? "" : "s"}
               </p>
             </div>
           </div>
         </dl>
         <p className="mt-5 text-xs leading-5 text-paper/55">
-          These mock observations describe the sample; they are not a restock
+          Observed history offers context, not a guarantee or restock
           prediction.
         </p>
       </CardContent>

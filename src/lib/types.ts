@@ -1,18 +1,24 @@
-export const stockStatuses = ["in_stock", "sold_out", "unknown"] as const;
+export const availabilityStatuses = [
+  "available",
+  "sold_out",
+  "unknown",
+] as const;
 
-export type StockStatus = (typeof stockStatuses)[number];
+export type AvailabilityStatus = (typeof availabilityStatuses)[number];
+export type KnownAvailabilityStatus = Exclude<
+  AvailabilityStatus,
+  "unknown"
+>;
 
-export type MatchaProduct = Readonly<{
-  id: string;
-  name: string;
-  sourceUrl: string;
-  status: StockStatus;
+export type AggregateAvailabilityCounts = Readonly<{
+  productCount: number;
+  availableCount: number;
+  soldOutCount: number;
 }>;
 
 export type RestockOverview = Readonly<{
   detectedToday: boolean;
   eventsToday: number;
-  productsDetected: number;
   lastDetectedAt: string | null;
   lastDetectedLabel: string | null;
 }>;
@@ -30,9 +36,10 @@ export const weekdays = [
 export type Weekday = (typeof weekdays)[number];
 
 export const restockTimeWindows = [
-  "9–11 AM",
-  "11 AM–2 PM",
-  "2–5 PM",
+  "12–6 AM",
+  "6 AM–12 PM",
+  "12–6 PM",
+  "6 PM–12 AM",
 ] as const;
 
 export type RestockTimeWindow = (typeof restockTimeWindows)[number];
@@ -44,7 +51,6 @@ export type RestockEventGroup = Readonly<{
   timeLabel: string;
   weekday: Weekday;
   timeWindow: RestockTimeWindow;
-  productIds: readonly string[];
 }>;
 
 export type WeekdayRestockPoint = Readonly<{
@@ -62,16 +68,25 @@ export type RestockPatternSummary = Readonly<{
   commonTimeWindowCount: number;
 }>;
 
-export const monitorCheckStatuses = ["success", "checking", "error"] as const;
+export const monitorCheckStatuses = [
+  "success",
+  "checking",
+  "error",
+  "uninitialized",
+] as const;
 
 export type MonitorCheckStatus = (typeof monitorCheckStatuses)[number];
 
 export type RestockStatusViewModel = Readonly<{
   checkStatus: MonitorCheckStatus;
+  latestObservation: AvailabilityStatus | null;
+  lastKnownStatus: KnownAvailabilityStatus | null;
   catalogUrl: string;
-  lastCheckedAt: string;
-  lastCheckedLabel: string;
-  products: readonly MatchaProduct[];
+  lastCheckedAt: string | null;
+  lastCheckedLabel: string | null;
+  lastSuccessfulCheckAt: string | null;
+  lastSuccessfulCheckLabel: string | null;
+  counts: AggregateAvailabilityCounts | null;
   restockOverview: RestockOverview;
 }>;
 

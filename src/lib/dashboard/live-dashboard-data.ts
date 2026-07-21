@@ -47,6 +47,7 @@ export type DashboardMonitoringRecords = Readonly<{
 }>;
 
 export type LiveDashboardData = Readonly<{
+  generatedAt: string;
   timeZone: string;
   availability: Readonly<{
     status: "uninitialized" | "current" | "stale";
@@ -305,6 +306,7 @@ export function buildLiveDashboardData(
   const latestError = getLatestError(latestCheck);
 
   return {
+    generatedAt: now.toISOString(),
     timeZone,
     availability: {
       status: !records.state

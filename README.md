@@ -3,9 +3,8 @@
 MatchaMon is a portfolio side project for monitoring Marukyu Koyamaen Principal
 Matcha availability and visualizing its restock rhythm.
 
-The current prototype includes a responsive dashboard, preview-only UI states,
-and a server-side catalog checker with aggregate persistence. Dashboard data
-remains mocked until it is connected to the stored monitoring history.
+The current app includes a responsive live dashboard, preview-only UI states,
+an hourly server-side catalog checker, and aggregate monitoring persistence.
 
 ## Requirements
 
@@ -141,8 +140,21 @@ Sessions are billed in 30-second units, so actual usage can exceed 720 units if
 checks regularly take longer than 30 seconds. Monitor the Browserless usage
 dashboard and reduce the frequency if needed.
 
-Loading stored monitoring history into the dashboard remains a separate
-implementation step.
+## Live Dashboard
+
+The public homepage reads one consistent Supabase snapshot on the server. It
+shows aggregate availability, the latest trusted result, restocks detected
+today, recent restock transitions, and weekday trends once enough history has
+accumulated. Calendar-day and trend calculations use the
+`America/Vancouver` time zone.
+
+An unsuccessful catalog check is displayed as stale without replacing the last
+known successful counts. A database read failure renders an explicit fallback
+with a direct link to the official catalog instead of showing mock data.
+
+The `/matchamon-preview` route remains available for inspecting restocked,
+quiet, checking, error, and early-history UI states without changing production
+data.
 
 ## Quality Checks
 

@@ -32,7 +32,9 @@ export function RestockWeekdayChart({ data }: RestockWeekdayChartProps) {
 
   return (
     <ChartContainer
-      aria-label={`Mock restock detections by weekday. ${chartSummary}.`}
+      aria-label={`Restock detections by weekday. ${
+        chartSummary || "No restock events observed yet"
+      }.`}
       role="img"
       config={chartConfig}
       initialDimension={{ width: 640, height: 272 }}

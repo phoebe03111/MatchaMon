@@ -1,19 +1,30 @@
 import { ArrowUpRight, Leaf } from "lucide-react";
 
+import { DashboardUnavailable } from "@/components/dashboard/dashboard-unavailable";
 import { RecentRestockActivity } from "@/components/dashboard/recent-restock-activity";
 import { RestockStatusSection } from "@/components/dashboard/restock-status-section";
 import { RestockTrendsSection } from "@/components/dashboard/restock-trends-section";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import {
-  MOCK_CATALOG_URL,
-  mockRestockEvents,
-  mockRestockStatusViewModel,
-  mockRestockTrendsViewModel,
-} from "@/lib/mock-data";
+import { loadLiveDashboardData } from "@/db/dashboard";
+import { MARUKYU_KOYAMAEN_CATALOG_URL } from "@/lib/catalog/constants";
+import { createLiveDashboardViewModels } from "@/lib/dashboard/live-dashboard-view-model";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+async function getDashboardViewModels() {
+  try {
+    return createLiveDashboardViewModels(await loadLiveDashboardData());
+  } catch (error) {
+    console.error("Failed to load the live MatchaMon dashboard.", error);
+    return null;
+  }
+}
+
+export default async function Home() {
+  const dashboard = await getDashboardViewModels();
+
   return (
     <div className="relative isolate min-h-svh overflow-hidden bg-background text-foreground">
       <div
@@ -39,7 +50,7 @@ export default function Home() {
                 MatchaMon
               </p>
               <p className="mt-1 hidden truncate text-xs text-muted-foreground sm:block">
-                Marukyu Koyamaen restock tracking and alerts
+                Hourly Marukyu Koyamaen availability monitoring
               </p>
             </div>
           </div>
@@ -49,7 +60,11 @@ export default function Home() {
             size="lg"
             className="rounded-full border-matcha/25 bg-paper/70 px-4 text-matcha-deep shadow-none hover:bg-paper"
           >
-            <a href={MOCK_CATALOG_URL} target="_blank" rel="noreferrer">
+            <a
+              href={MARUKYU_KOYAMAEN_CATALOG_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
               <span className="hidden sm:inline">Official catalog</span>
               <span className="sm:hidden">Catalog</span>
               <ArrowUpRight data-icon="inline-end" aria-hidden="true" />
@@ -64,54 +79,61 @@ export default function Home() {
             variant="outline"
             className="mb-5 border-matcha/25 bg-paper/60 px-3 py-1 text-[0.68rem] font-semibold tracking-[0.18em] text-matcha-deep uppercase"
           >
-            Mock dashboard preview
+            Live hourly monitoring
           </Badge>
           <h1 className="font-display text-[clamp(3.35rem,9vw,7.4rem)] leading-[0.87] font-semibold tracking-[-0.06em] text-matcha-deep">
             One glance, then straight to the tea shop.
           </h1>
           <p className="mx-auto mt-7 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-            Marukyu Koyamaen restock tracking and alerts
+            A simple shop-level signal for Marukyu Koyamaen matcha
+            availability and restock rhythm.
           </p>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-            This interface currently uses fictional availability data. No live
-            stock checks are running yet.
+            Checks run about once an hour and can be delayed. Always confirm
+            availability on the official catalog before ordering.
           </p>
         </section>
 
-        <RestockStatusSection
-          viewModel={mockRestockStatusViewModel}
-          className="mt-12 lg:mt-16"
-        />
+        {dashboard ? (
+          <>
+            <RestockStatusSection
+              viewModel={dashboard.status}
+              className="mt-12 lg:mt-16"
+            />
 
-        <Separator className="my-16 bg-border/70 sm:my-20" />
+            <Separator className="my-16 bg-border/70 sm:my-20" />
 
-        <RestockTrendsSection viewModel={mockRestockTrendsViewModel} />
+            <RestockTrendsSection viewModel={dashboard.trends} />
 
-        <Separator className="my-16 bg-border/70 sm:my-20" />
+            <Separator className="my-16 bg-border/70 sm:my-20" />
 
-        <section aria-labelledby="recent-activity-heading">
-          <div className="mb-8 max-w-2xl">
-            <Badge
-              variant="outline"
-              className="border-matcha/25 bg-paper/60 text-matcha-deep"
-            >
-              Recent activity
-            </Badge>
-            <h2
-              id="recent-activity-heading"
-              className="mt-4 font-display text-5xl leading-[0.95] font-semibold tracking-[-0.045em] text-matcha-deep sm:text-6xl"
-            >
-              A short restock history
-            </h2>
-            <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-              Each row combines products discovered in the same monitoring run
-              into one event, keeping the dashboard focused on the shop-level
-              signal.
-            </p>
-          </div>
+            <section aria-labelledby="recent-activity-heading">
+              <div className="mb-8 max-w-2xl">
+                <Badge
+                  variant="outline"
+                  className="border-matcha/25 bg-paper/60 text-matcha-deep"
+                >
+                  Recent activity
+                </Badge>
+                <h2
+                  id="recent-activity-heading"
+                  className="mt-4 font-display text-5xl leading-[0.95] font-semibold tracking-[-0.045em] text-matcha-deep sm:text-6xl"
+                >
+                  A growing restock history
+                </h2>
+                <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+                  Each row is one catalog-level sold-out-to-available
+                  transition, keeping the dashboard focused on the shop signal
+                  rather than individual products.
+                </p>
+              </div>
 
-          <RecentRestockActivity events={mockRestockEvents} />
-        </section>
+              <RecentRestockActivity events={dashboard.recentRestocks} />
+            </section>
+          </>
+        ) : (
+          <DashboardUnavailable className="mt-12 lg:mt-16" />
+        )}
       </main>
 
       <footer className="border-t border-border/70 px-5 py-8 sm:px-8 lg:px-10">
