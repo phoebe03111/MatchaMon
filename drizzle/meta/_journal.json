@@ -8,6 +8,13 @@
       "when": 1784322353999,
       "tag": "20260717210553_initial_catalog_monitoring",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1784662228797,
+      "tag": "20260721193028_product_availability_snapshots",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,8 @@ MatchaMon is a portfolio side project for monitoring Marukyu Koyamaen Principal
 Matcha availability and visualizing its restock rhythm.
 
 The current app includes a responsive live dashboard, preview-only UI states,
-an hourly server-side catalog checker, and aggregate monitoring persistence.
+an hourly server-side catalog checker, and aggregate plus product-level
+monitoring persistence.
 
 ## Requirements
 
@@ -35,10 +36,10 @@ curl --request POST \
   https://<deployment>/api/monitor/check
 ```
 
-The endpoint opens one remote browser session, persists the aggregate result,
-and returns it only after the database transaction succeeds. It does not run on
-a schedule, enable a residential proxy, solve CAPTCHAs automatically, or retry
-a blocked request.
+The endpoint opens one remote browser session, persists the aggregate result
+and latest product snapshots, and returns them only after the database
+transaction succeeds. It does not run on a schedule, enable a residential
+proxy, solve CAPTCHAs automatically, or retry a blocked request.
 
 ## Browser Catalog Probe
 
@@ -52,7 +53,8 @@ npm run probe:catalog:browser
 
 The probe opens Chrome with a dedicated MatchaMon profile. If a security check
 appears, complete it in the opened window within two minutes. The terminal then
-prints the same aggregate availability result used by the server checker.
+prints the aggregate availability and parsed product snapshots used by the
+server checker.
 
 The dedicated browser profile is stored in `.matchamon/`, is excluded from Git,
 and is separate from the Chrome profile used for everyday browsing. This probe
@@ -73,25 +75,29 @@ npm run probe:catalog:browserless
 
 The remote probe and protected API endpoint use Browserless's San Francisco
 stealth endpoint without a residential proxy or automatic CAPTCHA solving. They
-close the remote session as soon as the aggregate result or an error is
-returned. The command-line probe does not persist its result; the protected API
-endpoint does. Never commit the API token or place its value in `.env.example`.
+close the remote session as soon as the catalog result or an error is returned.
+The command-line probe does not persist its result; the protected API endpoint
+does. Never commit the API token or place its value in `.env.example`.
 
 ## Database Foundation
 
-The Drizzle schema stores website-level observations rather than individual
-products:
+The Drizzle schema keeps the public dashboard aggregate while preserving the
+latest trusted state of each catalog product internally:
 
 - `catalog_check_runs` keeps every successful or failed aggregate check.
+- `catalog_product_states` stores each product's stable source ID, name, URL,
+  latest availability, and first/last-seen timestamps.
 - `catalog_state` separates the latest observation from the last known
   successful availability state.
 - `stock_events` records transitions between fully sold out and available.
 
 The first successful check establishes a baseline. A restock event is only
 created after a later check changes the known state from `sold_out` to
-`available`. An `unknown` check never replaces the last known successful state.
+`available`. An `unknown` check never replaces the last known successful
+aggregate or product state. The first product-level snapshot is only a
+baseline; product restock transitions are added in a later phase.
 
-All three tables have Row Level Security enabled without browser-facing
+All four tables have Row Level Security enabled without browser-facing
 policies. Database access is reserved for server-side code.
 
 Copy `.env.example` to `.env.local` and provide two Supabase Postgres connection
@@ -115,9 +121,10 @@ Apply committed migrations to the configured database:
 npm run db:migrate
 ```
 
-The protected catalog checker writes successful and failed attempts to these
-tables in one transaction. Concurrent checks share a transaction-level lock so
-that one availability transition cannot create duplicate events.
+The protected catalog checker writes successful aggregate checks and their
+product snapshots in one transaction. Concurrent checks share a
+transaction-level lock so that state updates remain serialized. Failed checks
+are recorded without updating the last trusted product snapshots.
 
 ## Automatic Monitoring
 

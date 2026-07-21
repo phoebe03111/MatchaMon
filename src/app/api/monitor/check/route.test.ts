@@ -30,6 +30,31 @@ const checkCatalogMock = vi.mocked(
 const persistFailureMock = vi.mocked(persistCatalogCheckFailure);
 const persistSuccessMock = vi.mocked(persistCatalogCheckSuccess);
 const endpointUrl = "http://localhost/api/monitor/check";
+const successfulCatalogResult = {
+  catalogUrl:
+    "https://www.marukyu-koyamaen.co.jp/english/shop/products/catalog/matcha/principal",
+  checkedAt: "2026-07-16T22:00:00.000Z",
+  productCount: 2,
+  availableCount: 1,
+  soldOutCount: 1,
+  anythingAvailable: true,
+  products: [
+    {
+      id: "1111020c1",
+      name: "Tenju",
+      sourceUrl:
+        "https://www.marukyu-koyamaen.co.jp/english/shop/products/1111020c1",
+      status: "sold_out" as const,
+    },
+    {
+      id: "1151020c1",
+      name: "Kinrin",
+      sourceUrl:
+        "https://www.marukyu-koyamaen.co.jp/english/shop/products/1151020c1",
+      status: "available" as const,
+    },
+  ],
+} as const;
 
 function createRequest(secret?: string) {
   return new Request(endpointUrl, {
@@ -112,17 +137,9 @@ describe("POST /api/monitor/check", () => {
     expect(checkCatalogMock).not.toHaveBeenCalled();
   });
 
-  it("returns the aggregate catalog result for an authorized request", async () => {
+  it("returns the catalog result with product snapshots for an authorized request", async () => {
     configureMonitor();
-    checkCatalogMock.mockResolvedValue({
-      catalogUrl:
-        "https://www.marukyu-koyamaen.co.jp/english/shop/products/catalog/matcha/principal",
-      checkedAt: "2026-07-16T22:00:00.000Z",
-      productCount: 11,
-      availableCount: 0,
-      soldOutCount: 11,
-      anythingAvailable: false,
-    });
+    checkCatalogMock.mockResolvedValue(successfulCatalogResult);
 
     const response = await POST(createRequest("test-monitor-secret"));
 
@@ -131,24 +148,20 @@ describe("POST /api/monitor/check", () => {
     await expect(response.json()).resolves.toMatchObject({
       ok: true,
       result: {
-        productCount: 11,
-        availableCount: 0,
-        anythingAvailable: false,
+        productCount: 2,
+        availableCount: 1,
+        anythingAvailable: true,
+        products: [
+          { id: "1111020c1", status: "sold_out" },
+          { id: "1151020c1", status: "available" },
+        ],
       },
     });
     expect(checkCatalogMock).toHaveBeenCalledOnce();
     expect(checkCatalogMock).toHaveBeenCalledWith({
       apiToken: "test-browserless-token",
     });
-    expect(persistSuccessMock).toHaveBeenCalledWith({
-      catalogUrl:
-        "https://www.marukyu-koyamaen.co.jp/english/shop/products/catalog/matcha/principal",
-      checkedAt: "2026-07-16T22:00:00.000Z",
-      productCount: 11,
-      availableCount: 0,
-      soldOutCount: 11,
-      anythingAvailable: false,
-    });
+    expect(persistSuccessMock).toHaveBeenCalledWith(successfulCatalogResult);
   });
 
   it("reports a Cloudflare challenge as a blocked source", async () => {
@@ -202,11 +215,12 @@ describe("POST /api/monitor/check", () => {
     configureMonitor();
     checkCatalogMock.mockResolvedValue({
       catalogUrl: "https://example.com/catalog",
-      checkedAt: "2026-07-16T22:00:00.000Z",
-      productCount: 11,
-      availableCount: 2,
-      soldOutCount: 9,
-      anythingAvailable: true,
+      checkedAt: successfulCatalogResult.checkedAt,
+      productCount: successfulCatalogResult.productCount,
+      availableCount: successfulCatalogResult.availableCount,
+      soldOutCount: successfulCatalogResult.soldOutCount,
+      anythingAvailable: successfulCatalogResult.anythingAvailable,
+      products: successfulCatalogResult.products,
     });
     persistSuccessMock.mockRejectedValue(new Error("Database unavailable."));
     const consoleError = vi

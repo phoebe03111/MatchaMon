@@ -5,6 +5,7 @@ import { eq, sql } from "drizzle-orm";
 import { getDatabase, type MatchaMonDatabase } from "@/db/client";
 import {
   catalogCheckRuns,
+  catalogProductStates,
   catalogState,
   stockEvents,
 } from "@/db/schema";
@@ -85,6 +86,38 @@ export async function persistCatalogCheckSuccess(
     if (!checkRun) {
       throw new Error("The successful catalog check was not persisted.");
     }
+
+    await transaction
+      .insert(catalogProductStates)
+      .values(
+        check.products.map((product) => ({
+          productId: product.id,
+          name: product.name,
+          sourceUrl: product.sourceUrl,
+          latestStatus: product.status,
+          latestCheckRunId: checkRun.id,
+          firstSeenAt: checkedAt,
+          lastSeenAt: checkedAt,
+          statusChangedAt: checkedAt,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: catalogProductStates.productId,
+        set: {
+          name: sql`excluded.name`,
+          sourceUrl: sql`excluded.source_url`,
+          latestStatus: sql`excluded.latest_status`,
+          latestCheckRunId: sql`excluded.latest_check_run_id`,
+          lastSeenAt: sql`excluded.last_seen_at`,
+          statusChangedAt: sql`
+            case
+              when ${catalogProductStates.latestStatus} is distinct from excluded.latest_status
+                then excluded.last_seen_at
+              else ${catalogProductStates.statusChangedAt}
+            end
+          `,
+        },
+      });
 
     const eventType = getCatalogStockEventType(
       previousState?.lastKnownStatus ?? null,

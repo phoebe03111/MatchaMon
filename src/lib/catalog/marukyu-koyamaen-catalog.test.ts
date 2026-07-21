@@ -34,7 +34,7 @@ describe("parseMarukyuKoyamaenCatalog", () => {
         name: "Kinrin",
         sourceUrl:
           "https://www.marukyu-koyamaen.co.jp/english/shop/products/1151020c1",
-        status: "in_stock",
+        status: "available",
       },
     ]);
   });
@@ -75,6 +75,22 @@ describe("summarizeMarukyuKoyamaenCatalog", () => {
       availableCount: 1,
       soldOutCount: 1,
       anythingAvailable: true,
+      products: [
+        {
+          id: "1111020c1",
+          name: "Tenju",
+          sourceUrl:
+            "https://www.marukyu-koyamaen.co.jp/english/shop/products/1111020c1",
+          status: "sold_out",
+        },
+        {
+          id: "1151020c1",
+          name: "Kinrin",
+          sourceUrl:
+            "https://www.marukyu-koyamaen.co.jp/english/shop/products/1151020c1",
+          status: "available",
+        },
+      ],
     });
   });
 });

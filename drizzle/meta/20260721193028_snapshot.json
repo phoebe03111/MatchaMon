@@ -1,0 +1,446 @@
+{
+  "id": "14df2a80-6625-45f5-9707-5004334f490f",
+  "prevId": "ed3c3022-3d6d-4e8f-aa8b-9cd69edfe8b4",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.catalog_check_runs": {
+      "name": "catalog_check_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "checked_at": {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "status": {
+          "name": "status",
+          "type": "catalog_observation_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "product_count": {
+          "name": "product_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "available_count": {
+          "name": "available_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sold_out_count": {
+          "name": "sold_out_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_code": {
+          "name": "error_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "catalog_check_runs_checked_at_idx": {
+          "name": "catalog_check_runs_checked_at_idx",
+          "columns": [
+            {
+              "expression": "checked_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_check_runs_result_shape_check": {
+          "name": "catalog_check_runs_result_shape_check",
+          "value": "\n        (\n          \"catalog_check_runs\".\"status\" = 'unknown'\n          and \"catalog_check_runs\".\"product_count\" is null\n          and \"catalog_check_runs\".\"available_count\" is null\n          and \"catalog_check_runs\".\"sold_out_count\" is null\n          and \"catalog_check_runs\".\"error_code\" is not null\n        )\n        or\n        (\n          \"catalog_check_runs\".\"status\" = 'available'\n          and \"catalog_check_runs\".\"product_count\" > 0\n          and \"catalog_check_runs\".\"available_count\" > 0\n          and \"catalog_check_runs\".\"sold_out_count\" >= 0\n          and \"catalog_check_runs\".\"product_count\" = \"catalog_check_runs\".\"available_count\" + \"catalog_check_runs\".\"sold_out_count\"\n          and \"catalog_check_runs\".\"error_code\" is null\n          and \"catalog_check_runs\".\"error_message\" is null\n        )\n        or\n        (\n          \"catalog_check_runs\".\"status\" = 'sold_out'\n          and \"catalog_check_runs\".\"product_count\" > 0\n          and \"catalog_check_runs\".\"available_count\" = 0\n          and \"catalog_check_runs\".\"sold_out_count\" = \"catalog_check_runs\".\"product_count\"\n          and \"catalog_check_runs\".\"error_code\" is null\n          and \"catalog_check_runs\".\"error_message\" is null\n        )\n      "
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.catalog_product_states": {
+      "name": "catalog_product_states",
+      "schema": "",
+      "columns": {
+        "product_id": {
+          "name": "product_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "latest_status": {
+          "name": "latest_status",
+          "type": "product_availability_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "latest_check_run_id": {
+          "name": "latest_check_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_seen_at": {
+          "name": "first_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status_changed_at": {
+          "name": "status_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "catalog_product_states_source_url_unique": {
+          "name": "catalog_product_states_source_url_unique",
+          "columns": [
+            {
+              "expression": "source_url",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "catalog_product_states_latest_status_idx": {
+          "name": "catalog_product_states_latest_status_idx",
+          "columns": [
+            {
+              "expression": "latest_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "catalog_product_states_last_seen_at_idx": {
+          "name": "catalog_product_states_last_seen_at_idx",
+          "columns": [
+            {
+              "expression": "last_seen_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "catalog_product_states_latest_check_run_id_catalog_check_runs_id_fk": {
+          "name": "catalog_product_states_latest_check_run_id_catalog_check_runs_id_fk",
+          "tableFrom": "catalog_product_states",
+          "tableTo": "catalog_check_runs",
+          "columnsFrom": [
+            "latest_check_run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_product_states_identity_check": {
+          "name": "catalog_product_states_identity_check",
+          "value": "\n        length(trim(\"catalog_product_states\".\"product_id\")) > 0\n        and length(trim(\"catalog_product_states\".\"name\")) > 0\n        and length(trim(\"catalog_product_states\".\"source_url\")) > 0\n      "
+        },
+        "catalog_product_states_timestamps_check": {
+          "name": "catalog_product_states_timestamps_check",
+          "value": "\n        \"catalog_product_states\".\"first_seen_at\" <= \"catalog_product_states\".\"status_changed_at\"\n        and \"catalog_product_states\".\"status_changed_at\" <= \"catalog_product_states\".\"last_seen_at\"\n      "
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.catalog_state": {
+      "name": "catalog_state",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "latest_observation": {
+          "name": "latest_observation",
+          "type": "catalog_observation_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'unknown'"
+        },
+        "last_known_status": {
+          "name": "last_known_status",
+          "type": "catalog_known_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "latest_check_run_id": {
+          "name": "latest_check_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_checked_at": {
+          "name": "last_checked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_successful_check_at": {
+          "name": "last_successful_check_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalog_state_latest_check_run_id_catalog_check_runs_id_fk": {
+          "name": "catalog_state_latest_check_run_id_catalog_check_runs_id_fk",
+          "tableFrom": "catalog_state",
+          "tableTo": "catalog_check_runs",
+          "columnsFrom": [
+            "latest_check_run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalog_state_singleton_check": {
+          "name": "catalog_state_singleton_check",
+          "value": "\"catalog_state\".\"id\" = 1"
+        },
+        "catalog_state_latest_check_consistency_check": {
+          "name": "catalog_state_latest_check_consistency_check",
+          "value": "\n        (\"catalog_state\".\"latest_check_run_id\" is null and \"catalog_state\".\"last_checked_at\" is null)\n        or\n        (\"catalog_state\".\"latest_check_run_id\" is not null and \"catalog_state\".\"last_checked_at\" is not null)\n      "
+        },
+        "catalog_state_last_known_consistency_check": {
+          "name": "catalog_state_last_known_consistency_check",
+          "value": "\n        (\"catalog_state\".\"last_known_status\" is null and \"catalog_state\".\"last_successful_check_at\" is null)\n        or\n        (\"catalog_state\".\"last_known_status\" is not null and \"catalog_state\".\"last_successful_check_at\" is not null)\n      "
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.stock_events": {
+      "name": "stock_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "check_run_id": {
+          "name": "check_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event_type": {
+          "name": "event_type",
+          "type": "stock_event_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detected_at": {
+          "name": "detected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "stock_events_check_run_id_unique": {
+          "name": "stock_events_check_run_id_unique",
+          "columns": [
+            {
+              "expression": "check_run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "stock_events_event_type_detected_at_idx": {
+          "name": "stock_events_event_type_detected_at_idx",
+          "columns": [
+            {
+              "expression": "event_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "detected_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "stock_events_check_run_id_catalog_check_runs_id_fk": {
+          "name": "stock_events_check_run_id_catalog_check_runs_id_fk",
+          "tableFrom": "stock_events",
+          "tableTo": "catalog_check_runs",
+          "columnsFrom": [
+            "check_run_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {
+    "public.catalog_known_status": {
+      "name": "catalog_known_status",
+      "schema": "public",
+      "values": [
+        "available",
+        "sold_out"
+      ]
+    },
+    "public.catalog_observation_status": {
+      "name": "catalog_observation_status",
+      "schema": "public",
+      "values": [
+        "available",
+        "sold_out",
+        "unknown"
+      ]
+    },
+    "public.product_availability_status": {
+      "name": "product_availability_status",
+      "schema": "public",
+      "values": [
+        "available",
+        "sold_out"
+      ]
+    },
+    "public.stock_event_type": {
+      "name": "stock_event_type",
+      "schema": "public",
+      "values": [
+        "restock",
+        "sold_out"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

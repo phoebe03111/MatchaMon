@@ -11,7 +11,7 @@ export type MarukyuKoyamaenCatalogProduct = Readonly<{
   id: string;
   name: string;
   sourceUrl: string;
-  status: "in_stock" | "sold_out";
+  status: "available" | "sold_out";
 }>;
 
 export type MarukyuKoyamaenCatalogCheck = Readonly<{
@@ -21,6 +21,7 @@ export type MarukyuKoyamaenCatalogCheck = Readonly<{
   availableCount: number;
   soldOutCount: number;
   anythingAvailable: boolean;
+  products: readonly MarukyuKoyamaenCatalogProduct[];
 }>;
 
 export type MarukyuKoyamaenCatalogSummaryOptions = Readonly<{
@@ -252,7 +253,7 @@ export function parseMarukyuKoyamaenCatalog(
       hasOutOfStockClass || hasSoldOutText
         ? "sold_out"
         : hasInStockClass
-          ? "in_stock"
+          ? "available"
           : null;
 
     if (!status) {
@@ -290,7 +291,7 @@ export function summarizeMarukyuKoyamaenCatalog(
   const now = options.now ?? (() => new Date());
   const products = parseMarukyuKoyamaenCatalog(html, catalogUrl);
   const availableCount = products.filter(
-    (product) => product.status === "in_stock",
+    (product) => product.status === "available",
   ).length;
   const soldOutCount = products.length - availableCount;
 
@@ -301,5 +302,6 @@ export function summarizeMarukyuKoyamaenCatalog(
     availableCount,
     soldOutCount,
     anythingAvailable: availableCount > 0,
+    products,
   };
 }

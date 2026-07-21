@@ -22,6 +22,11 @@ export const catalogKnownStatuses = ["available", "sold_out"] as const;
 
 export const stockEventTypes = ["restock", "sold_out"] as const;
 
+export const productAvailabilityStatuses = [
+  "available",
+  "sold_out",
+] as const;
+
 export const catalogObservationStatus = pgEnum(
   "catalog_observation_status",
   catalogObservationStatuses,
@@ -33,6 +38,11 @@ export const catalogKnownStatus = pgEnum(
 );
 
 export const stockEventType = pgEnum("stock_event_type", stockEventTypes);
+
+export const productAvailabilityStatus = pgEnum(
+  "product_availability_status",
+  productAvailabilityStatuses,
+);
 
 export const catalogCheckRuns = pgTable(
   "catalog_check_runs",
@@ -84,6 +94,57 @@ export const catalogCheckRuns = pgTable(
       `,
     ),
     index("catalog_check_runs_checked_at_idx").on(table.checkedAt.desc()),
+  ],
+).enableRLS();
+
+export const catalogProductStates = pgTable(
+  "catalog_product_states",
+  {
+    productId: text("product_id").primaryKey(),
+    name: text("name").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    latestStatus: productAvailabilityStatus("latest_status").notNull(),
+    latestCheckRunId: uuid("latest_check_run_id")
+      .notNull()
+      .references(() => catalogCheckRuns.id, { onDelete: "restrict" }),
+    firstSeenAt: timestamp("first_seen_at", {
+      mode: "date",
+      withTimezone: true,
+    }).notNull(),
+    lastSeenAt: timestamp("last_seen_at", {
+      mode: "date",
+      withTimezone: true,
+    }).notNull(),
+    statusChangedAt: timestamp("status_changed_at", {
+      mode: "date",
+      withTimezone: true,
+    }).notNull(),
+  },
+  (table) => [
+    check(
+      "catalog_product_states_identity_check",
+      sql`
+        length(trim(${table.productId})) > 0
+        and length(trim(${table.name})) > 0
+        and length(trim(${table.sourceUrl})) > 0
+      `,
+    ),
+    check(
+      "catalog_product_states_timestamps_check",
+      sql`
+        ${table.firstSeenAt} <= ${table.statusChangedAt}
+        and ${table.statusChangedAt} <= ${table.lastSeenAt}
+      `,
+    ),
+    uniqueIndex("catalog_product_states_source_url_unique").on(
+      table.sourceUrl,
+    ),
+    index("catalog_product_states_latest_status_idx").on(
+      table.latestStatus,
+    ),
+    index("catalog_product_states_last_seen_at_idx").on(
+      table.lastSeenAt.desc(),
+    ),
   ],
 ).enableRLS();
 
@@ -159,6 +220,8 @@ export const stockEvents = pgTable(
 
 export type CatalogCheckRun = typeof catalogCheckRuns.$inferSelect;
 export type NewCatalogCheckRun = typeof catalogCheckRuns.$inferInsert;
+export type CatalogProductState = typeof catalogProductStates.$inferSelect;
+export type NewCatalogProductState = typeof catalogProductStates.$inferInsert;
 export type CatalogState = typeof catalogState.$inferSelect;
 export type NewCatalogState = typeof catalogState.$inferInsert;
 export type StockEvent = typeof stockEvents.$inferSelect;
