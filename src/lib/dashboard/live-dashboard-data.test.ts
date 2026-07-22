@@ -162,10 +162,29 @@ describe("buildLiveDashboardData", () => {
           {
             id: "friday-restock",
             detectedAt: new Date("2026-07-18T06:30:00.000Z"),
+            products: [
+              {
+                id: "wako",
+                name: "Wako",
+                sourceUrl: "https://example.com/products/wako",
+              },
+            ],
           },
           {
             id: "saturday-restock",
             detectedAt: new Date("2026-07-18T07:30:00.000Z"),
+            products: [
+              {
+                id: "unkaku",
+                name: "Unkaku",
+                sourceUrl: "https://example.com/products/unkaku",
+              },
+              {
+                id: "kinrin",
+                name: "Kinrin",
+                sourceUrl: "https://example.com/products/kinrin",
+              },
+            ],
           },
         ],
       }),
@@ -187,6 +206,18 @@ describe("buildLiveDashboardData", () => {
         localDate: "2026-07-18",
         weekday: "Saturday",
         localHour: 0,
+        products: [
+          {
+            id: "unkaku",
+            name: "Unkaku",
+            sourceUrl: "https://example.com/products/unkaku",
+          },
+          {
+            id: "kinrin",
+            name: "Kinrin",
+            sourceUrl: "https://example.com/products/kinrin",
+          },
+        ],
       },
       {
         id: "friday-restock",
@@ -194,6 +225,13 @@ describe("buildLiveDashboardData", () => {
         localDate: "2026-07-17",
         weekday: "Friday",
         localHour: 23,
+        products: [
+          {
+            id: "wako",
+            name: "Wako",
+            sourceUrl: "https://example.com/products/wako",
+          },
+        ],
       },
     ]);
     expect(

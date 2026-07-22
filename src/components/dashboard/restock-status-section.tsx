@@ -20,6 +20,11 @@ type RestockStatusSectionProps = Readonly<{
   className?: string;
 }>;
 
+const productNameFormatter = new Intl.ListFormat("en", {
+  style: "long",
+  type: "conjunction",
+});
+
 export function RestockStatusSection({
   viewModel,
   className,
@@ -42,6 +47,9 @@ export function RestockStatusSection({
   const hasKnownAvailability = lastKnownStatus !== null && counts !== null;
   const anythingAvailable = lastKnownStatus === "available";
   const availableCount = counts?.availableCount ?? 0;
+  const latestRestockedProductNames = productNameFormatter.format(
+    restockOverview.latestProducts.map((product) => product.name),
+  );
 
   const mascotState: MatchaMonState = isChecking
     ? "searching"
@@ -78,7 +86,9 @@ export function RestockStatusSection({
       : hasError
         ? "MatchaMon couldn’t refresh the catalog, so the last trusted availability remains visible."
         : restockOverview.detectedToday
-          ? "The catalog changed from fully sold out to available during a monitoring check today."
+          ? latestRestockedProductNames
+            ? `${latestRestockedProductNames} appeared available during a monitoring check today.`
+            : "One or more products appeared available during a monitoring check today."
           : "MatchaMon has not observed a sold-out-to-available change today.";
 
   const restockTime = isUninitialized ? (

@@ -5,6 +5,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -218,6 +219,34 @@ export const stockEvents = pgTable(
   ],
 ).enableRLS();
 
+export const stockEventProducts = pgTable(
+  "stock_event_products",
+  {
+    stockEventId: uuid("stock_event_id")
+      .notNull()
+      .references(() => stockEvents.id, { onDelete: "cascade" }),
+    productId: text("product_id")
+      .notNull()
+      .references(() => catalogProductStates.productId, {
+        onDelete: "restrict",
+      }),
+    productName: text("product_name").notNull(),
+    sourceUrl: text("source_url").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.stockEventId, table.productId] }),
+    check(
+      "stock_event_products_snapshot_check",
+      sql`
+        length(trim(${table.productId})) > 0
+        and length(trim(${table.productName})) > 0
+        and length(trim(${table.sourceUrl})) > 0
+      `,
+    ),
+    index("stock_event_products_product_id_idx").on(table.productId),
+  ],
+).enableRLS();
+
 export type CatalogCheckRun = typeof catalogCheckRuns.$inferSelect;
 export type NewCatalogCheckRun = typeof catalogCheckRuns.$inferInsert;
 export type CatalogProductState = typeof catalogProductStates.$inferSelect;
@@ -226,3 +255,5 @@ export type CatalogState = typeof catalogState.$inferSelect;
 export type NewCatalogState = typeof catalogState.$inferInsert;
 export type StockEvent = typeof stockEvents.$inferSelect;
 export type NewStockEvent = typeof stockEvents.$inferInsert;
+export type StockEventProduct = typeof stockEventProducts.$inferSelect;
+export type NewStockEventProduct = typeof stockEventProducts.$inferInsert;

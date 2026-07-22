@@ -122,9 +122,9 @@ export default async function Home() {
                   A growing restock history
                 </h2>
                 <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-                  Each row is one catalog-level sold-out-to-available
-                  transition, keeping the dashboard focused on the shop signal
-                  rather than individual products.
+                  Each row groups the products that changed from sold out to
+                  available during one monitoring check—without turning the
+                  dashboard into a full inventory grid.
                 </p>
               </div>
 

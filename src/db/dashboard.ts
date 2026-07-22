@@ -6,12 +6,14 @@ import { getDatabase, type MatchaMonDatabase } from "@/db/client";
 import {
   catalogCheckRuns,
   catalogState,
+  stockEventProducts,
   stockEvents,
 } from "@/db/schema";
 import {
   buildLiveDashboardData,
   type BuildLiveDashboardDataOptions,
   type DashboardCheckRecord,
+  type DashboardRestockEventRecord,
 } from "@/lib/dashboard/live-dashboard-data";
 
 const checkSelection = {
@@ -66,11 +68,69 @@ export async function loadLiveDashboardData(
         .where(ne(catalogCheckRuns.status, "unknown"))
         .orderBy(asc(catalogCheckRuns.checkedAt))
         .limit(1);
-      const restockEvents = await transaction
-        .select({ id: stockEvents.id, detectedAt: stockEvents.detectedAt })
+      const restockEventRows = await transaction
+        .select({
+          id: stockEvents.id,
+          detectedAt: stockEvents.detectedAt,
+          productId: stockEventProducts.productId,
+          productName: stockEventProducts.productName,
+          productSourceUrl: stockEventProducts.sourceUrl,
+        })
         .from(stockEvents)
+        .leftJoin(
+          stockEventProducts,
+          eq(stockEventProducts.stockEventId, stockEvents.id),
+        )
         .where(eq(stockEvents.eventType, "restock"))
-        .orderBy(desc(stockEvents.detectedAt));
+        .orderBy(
+          desc(stockEvents.detectedAt),
+          asc(stockEventProducts.productName),
+        );
+      const restockEvents: {
+        id: string;
+        detectedAt: Date;
+        products: { id: string; name: string; sourceUrl: string }[];
+      }[] = [];
+      const restockEventById = new Map<
+        string,
+        (typeof restockEvents)[number]
+      >();
+
+      for (const row of restockEventRows) {
+        let event = restockEventById.get(row.id);
+
+        if (!event) {
+          event = { id: row.id, detectedAt: row.detectedAt, products: [] };
+          restockEvents.push(event);
+          restockEventById.set(event.id, event);
+        }
+
+        const productFields = [
+          row.productId,
+          row.productName,
+          row.productSourceUrl,
+        ];
+        const hasProductSnapshot = productFields.every(
+          (value) => value !== null,
+        );
+
+        if (
+          !hasProductSnapshot &&
+          productFields.some((value) => value !== null)
+        ) {
+          throw new Error(
+            "A restock event has an incomplete product snapshot.",
+          );
+        }
+
+        if (hasProductSnapshot) {
+          event.products.push({
+            id: row.productId!,
+            name: row.productName!,
+            sourceUrl: row.productSourceUrl!,
+          });
+        }
+      }
 
       return {
         state:
@@ -84,7 +144,8 @@ export async function loadLiveDashboardData(
         latestCheck,
         latestSuccessfulCheck,
         firstSuccessfulCheckAt: firstSuccessfulCheck?.checkedAt ?? null,
-        restockEvents,
+        restockEvents:
+          restockEvents satisfies DashboardRestockEventRecord[],
       };
     },
     {

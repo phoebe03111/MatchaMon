@@ -11,8 +11,10 @@ import {
   catalogCheckRuns,
   catalogProductStates,
   catalogState,
+  stockEventProducts,
   stockEvents,
 } from "@/db/schema";
+import type { PreviousCatalogProductState } from "@/lib/monitor/product-state";
 
 const checkedAt = new Date("2026-07-21T18:30:00.000Z");
 const successfulCheck = {
@@ -38,7 +40,14 @@ const successfulCheck = {
   ],
 } as const;
 
-function createDatabaseDouble() {
+type DatabaseDoubleOptions = Readonly<{
+  previousCatalogStatus?: "available" | "sold_out" | null;
+  previousProductStates?: readonly PreviousCatalogProductState[];
+}>;
+
+function createDatabaseDouble(options: DatabaseDoubleOptions = {}) {
+  const previousCatalogStatus = options.previousCatalogStatus ?? null;
+  const previousProductStates = options.previousProductStates ?? [];
   const checkRunValues = vi.fn(() => ({
     returning: vi.fn(async () => [{ id: "check-run-id" }]),
   }));
@@ -50,7 +59,9 @@ function createDatabaseDouble() {
   const stateValues = vi.fn(() => ({
     onConflictDoUpdate: stateUpsert,
   }));
-  const eventValues = vi.fn(async () => undefined);
+  const eventReturning = vi.fn(async () => [{ id: "stock-event-id" }]);
+  const eventValues = vi.fn(() => ({ returning: eventReturning }));
+  const eventProductValues = vi.fn(async () => undefined);
   const insert = vi.fn((table) => {
     if (table === catalogCheckRuns) {
       return { values: checkRunValues };
@@ -68,16 +79,36 @@ function createDatabaseDouble() {
       return { values: eventValues };
     }
 
+    if (table === stockEventProducts) {
+      return { values: eventProductValues };
+    }
+
     throw new Error("Unexpected table in database double.");
   });
   const transactionClient = {
     execute: vi.fn(async () => undefined),
     select: vi.fn(() => ({
-      from: vi.fn(() => ({
-        where: vi.fn(() => ({
-          limit: vi.fn(async () => []),
-        })),
-      })),
+      from: vi.fn((table) => {
+        if (table === catalogState) {
+          return {
+            where: vi.fn(() => ({
+              limit: vi.fn(async () =>
+                previousCatalogStatus
+                  ? [{ lastKnownStatus: previousCatalogStatus }]
+                  : [],
+              ),
+            })),
+          };
+        }
+
+        if (table === catalogProductStates) {
+          return {
+            where: vi.fn(async () => previousProductStates),
+          };
+        }
+
+        throw new Error("Unexpected selected table in database double.");
+      }),
     })),
     insert,
   };
@@ -88,6 +119,8 @@ function createDatabaseDouble() {
 
   return {
     database: { transaction } as unknown as MatchaMonDatabase,
+    eventProductValues,
+    eventValues,
     insert,
     productUpsert,
     productValues,
@@ -95,12 +128,17 @@ function createDatabaseDouble() {
 }
 
 describe("catalog product snapshot persistence", () => {
-  it("uses the first successful product set as an upserted baseline", async () => {
+  it("uses the first successful product set as a baseline", async () => {
     const database = createDatabaseDouble();
 
     await expect(
       persistCatalogCheckSuccess(successfulCheck, database.database),
-    ).resolves.toEqual({ checkRunId: "check-run-id", eventType: null });
+    ).resolves.toEqual({
+      checkRunId: "check-run-id",
+      eventId: null,
+      eventType: null,
+      restockedProducts: [],
+    });
 
     expect(database.productValues).toHaveBeenCalledWith([
       {
@@ -137,6 +175,72 @@ describe("catalog product snapshot persistence", () => {
         }),
       }),
     );
+    expect(database.eventValues).not.toHaveBeenCalled();
+  });
+
+  it("groups product-level restocks into one event", async () => {
+    const database = createDatabaseDouble({
+      previousCatalogStatus: "available",
+      previousProductStates: [
+        { productId: "tenju", latestStatus: "sold_out" },
+        { productId: "kinrin", latestStatus: "available" },
+      ],
+    });
+    const restockedCheck = {
+      ...successfulCheck,
+      availableCount: 2,
+      soldOutCount: 0,
+      products: successfulCheck.products.map((product) => ({
+        ...product,
+        status: "available" as const,
+      })),
+    };
+
+    await expect(
+      persistCatalogCheckSuccess(restockedCheck, database.database),
+    ).resolves.toEqual({
+      checkRunId: "check-run-id",
+      eventId: "stock-event-id",
+      eventType: "restock",
+      restockedProducts: [
+        {
+          id: "tenju",
+          name: "Tenju",
+          sourceUrl: "https://example.com/products/tenju",
+        },
+      ],
+    });
+
+    expect(database.eventValues).toHaveBeenCalledWith({
+      checkRunId: "check-run-id",
+      eventType: "restock",
+      detectedAt: checkedAt,
+    });
+    expect(database.eventProductValues).toHaveBeenCalledWith([
+      {
+        stockEventId: "stock-event-id",
+        productId: "tenju",
+        productName: "Tenju",
+        sourceUrl: "https://example.com/products/tenju",
+      },
+    ]);
+  });
+
+  it("does not create an event while product states remain unchanged", async () => {
+    const database = createDatabaseDouble({
+      previousCatalogStatus: "available",
+      previousProductStates: successfulCheck.products.map((product) => ({
+        productId: product.id,
+        latestStatus: product.status,
+      })),
+    });
+
+    await expect(
+      persistCatalogCheckSuccess(successfulCheck, database.database),
+    ).resolves.toMatchObject({ eventId: null, eventType: null });
+
+    expect(database.eventValues).not.toHaveBeenCalled();
+    expect(database.eventProductValues).not.toHaveBeenCalled();
   });
 
   it("does not touch trusted product snapshots after a failed check", async () => {

@@ -81,7 +81,7 @@ export function PatternInsights({ summary }: PatternInsightsProps) {
                 {summary.observationWeeks === 1 ? "" : "s"}
               </dd>
               <p className="mt-0.5 text-xs text-paper/55">
-                {summary.totalEvents} catalog-level restock
+                {summary.totalEvents} grouped restock
                 {summary.totalEvents === 1 ? "" : "s"}
               </p>
             </div>

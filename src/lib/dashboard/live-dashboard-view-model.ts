@@ -94,6 +94,7 @@ export function createLiveDashboardViewModels(
     timeLabel: format.timeLabel(event.detectedAt),
     weekday: event.weekday,
     timeWindow: getRestockTimeWindow(event.localHour),
+    products: event.products,
   }));
   const lastRestockAt = data.activity.lastRestockAt;
   const status = {
@@ -122,6 +123,7 @@ export function createLiveDashboardViewModels(
       lastDetectedLabel: lastRestockAt
         ? format.relativeDateTimeLabel(lastRestockAt)
         : null,
+      latestProducts: recentRestocks[0]?.products ?? [],
     },
   } as const satisfies RestockStatusViewModel;
 

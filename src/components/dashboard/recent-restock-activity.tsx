@@ -1,4 +1,4 @@
-import { Clock3, History, Layers3 } from "lucide-react";
+import { ArrowUpRight, Clock3, History, Layers3 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
 import type { RestockEventGroup } from "@/lib/types";
@@ -28,7 +28,8 @@ export function RecentRestockActivity({
             </h3>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
               The availability baseline is ready. MatchaMon is waiting to
-              observe the first sold-out-to-available transition.
+              observe the first product-level sold-out-to-available
+              transition.
             </p>
           </div>
         </CardContent>
@@ -41,6 +42,8 @@ export function RecentRestockActivity({
       <CardContent className="p-0">
         <ol aria-label="Five most recent restock events">
           {visibleEvents.map((event, index) => {
+            const productCount = event.products.length;
+
             return (
               <li
                 key={event.id}
@@ -71,12 +74,40 @@ export function RecentRestockActivity({
                   </span>
                   <div>
                     <h3 className="font-semibold text-foreground">
-                      Restock detected
+                      {productCount === 1
+                        ? `${event.products[0]?.name} restocked`
+                        : productCount > 1
+                          ? `${productCount} products restocked`
+                          : "Restock detected"}
                     </h3>
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                      The catalog changed from fully sold out to at least one
-                      available product during this check.
+                      {productCount > 0
+                        ? `${productCount} product${productCount === 1 ? "" : "s"} changed from sold out to available during this check.`
+                        : "At least one product appeared available during this legacy catalog event."}
                     </p>
+                    {productCount > 0 ? (
+                      <ul
+                        aria-label="Products in this restock"
+                        className="mt-3 flex flex-wrap gap-2"
+                      >
+                        {event.products.map((product) => (
+                          <li key={product.id}>
+                            <a
+                              href={product.sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 rounded-full bg-matcha/10 px-3 py-1.5 text-xs font-semibold text-matcha-deep transition-colors hover:bg-matcha/15"
+                            >
+                              {product.name}
+                              <ArrowUpRight
+                                className="size-3"
+                                aria-hidden="true"
+                              />
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                 </div>
               </li>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, FlaskConical } from "lucide-react";
 
+import { RecentRestockActivity } from "@/components/dashboard/recent-restock-activity";
 import { RestockStatusSection } from "@/components/dashboard/restock-status-section";
 import { RestockTrendsSection } from "@/components/dashboard/restock-trends-section";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ import {
   insufficientHistoryViewModel,
   isDashboardPreviewScenarioKey,
 } from "@/lib/dashboard-preview-data";
+import { mockRestockEvents } from "@/lib/mock-data";
 
 export const metadata: Metadata = {
   title: "Dashboard state preview · MatchaMon",
@@ -115,6 +117,18 @@ export default async function MatchaMonPreviewPage({
             viewModel={dashboardStatusScenarios[selectedKey]}
           />
         )}
+
+        {selectedKey === "restocked" ? (
+          <section aria-labelledby="preview-recent-restocks" className="mt-12">
+            <h2
+              id="preview-recent-restocks"
+              className="mb-6 font-display text-4xl font-semibold tracking-[-0.035em] text-matcha-deep"
+            >
+              Recent restock activity
+            </h2>
+            <RecentRestockActivity events={mockRestockEvents} />
+          </section>
+        ) : null}
 
         <Separator className="mt-12 bg-border/70" />
         <p className="mt-5 text-xs leading-5 text-muted-foreground">

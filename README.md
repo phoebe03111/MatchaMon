@@ -89,15 +89,18 @@ latest trusted state of each catalog product internally:
   latest availability, and first/last-seen timestamps.
 - `catalog_state` separates the latest observation from the last known
   successful availability state.
-- `stock_events` records transitions between fully sold out and available.
+- `stock_events` records grouped product restocks and catalog-wide sold-out
+  transitions.
+- `stock_event_products` preserves the product names and URLs attached to each
+  grouped restock event.
 
-The first successful check establishes a baseline. A restock event is only
-created after a later check changes the known state from `sold_out` to
-`available`. An `unknown` check never replaces the last known successful
-aggregate or product state. The first product-level snapshot is only a
-baseline; product restock transitions are added in a later phase.
+The first successful product snapshot establishes a baseline. A grouped
+restock event is only created when one or more previously known products later
+change from `sold_out` to `available`; newly discovered products are baselined
+without creating an event. An `unknown` check never replaces the last known
+successful aggregate or product state.
 
-All four tables have Row Level Security enabled without browser-facing
+All five tables have Row Level Security enabled without browser-facing
 policies. Database access is reserved for server-side code.
 
 Copy `.env.example` to `.env.local` and provide two Supabase Postgres connection
@@ -122,9 +125,10 @@ npm run db:migrate
 ```
 
 The protected catalog checker writes successful aggregate checks and their
-product snapshots in one transaction. Concurrent checks share a
-transaction-level lock so that state updates remain serialized. Failed checks
-are recorded without updating the last trusted product snapshots.
+product snapshots and grouped restock event items in one transaction.
+Concurrent checks share a transaction-level lock so that state updates remain
+serialized. Failed checks are recorded without updating the last trusted
+product snapshots.
 
 ## Automatic Monitoring
 

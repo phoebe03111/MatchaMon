@@ -141,8 +141,8 @@ export function RestockTrendsSection({
               Detections by weekday
             </CardTitle>
             <CardDescription className="max-w-xl leading-6">
-              Counts represent catalog-level restock transitions, not
-              individual products.
+              Counts represent grouped checks with one or more product
+              restocks, not the number of individual products.
             </CardDescription>
           </CardHeader>
           <CardContent className="px-3 pt-4 pb-6 sm:px-6 sm:pb-8">

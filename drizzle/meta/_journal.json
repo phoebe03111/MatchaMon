@@ -15,6 +15,13 @@
       "when": 1784662228797,
       "tag": "20260721193028_product_availability_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1784700868282,
+      "tag": "20260722061428_product_restock_event_items",
+      "breakpoints": true
     }
   ]
 }

@@ -122,14 +122,35 @@ describe("createLiveDashboardViewModels", () => {
           {
             id: "saturday-midnight",
             detectedAt: new Date("2026-07-18T07:30:00.000Z"),
+            products: [
+              {
+                id: "unkaku",
+                name: "Unkaku",
+                sourceUrl: "https://example.com/products/unkaku",
+              },
+            ],
           },
           {
             id: "friday-morning",
             detectedAt: new Date("2026-07-17T17:00:00.000Z"),
+            products: [
+              {
+                id: "wako",
+                name: "Wako",
+                sourceUrl: "https://example.com/products/wako",
+              },
+            ],
           },
           {
             id: "previous-friday-morning",
             detectedAt: new Date("2026-07-10T17:00:00.000Z"),
+            products: [
+              {
+                id: "kinrin",
+                name: "Kinrin",
+                sourceUrl: "https://example.com/products/kinrin",
+              },
+            ],
           },
         ],
       },
@@ -144,7 +165,21 @@ describe("createLiveDashboardViewModels", () => {
       timeLabel: "12:30 AM PDT",
       weekday: "Saturday",
       timeWindow: "12–6 AM",
+      products: [
+        {
+          id: "unkaku",
+          name: "Unkaku",
+          sourceUrl: "https://example.com/products/unkaku",
+        },
+      ],
     });
+    expect(result.status.restockOverview.latestProducts).toEqual([
+      {
+        id: "unkaku",
+        name: "Unkaku",
+        sourceUrl: "https://example.com/products/unkaku",
+      },
+    ]);
     expect(result.trends).toMatchObject({
       status: "ready",
       restockPatternSummary: {

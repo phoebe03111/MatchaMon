@@ -40,6 +40,7 @@ const quietRestockOverview = {
   eventsToday: 0,
   lastDetectedAt: "2026-07-14T17:05:00.000Z",
   lastDetectedLabel: "Jul 14, 10:05 AM PDT",
+  latestProducts: [],
 } as const satisfies RestockOverview;
 
 export const dashboardStatusScenarios = {

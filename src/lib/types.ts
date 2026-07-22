@@ -21,6 +21,7 @@ export type RestockOverview = Readonly<{
   eventsToday: number;
   lastDetectedAt: string | null;
   lastDetectedLabel: string | null;
+  latestProducts: readonly RestockedProduct[];
 }>;
 
 export const weekdays = [
@@ -44,6 +45,12 @@ export const restockTimeWindows = [
 
 export type RestockTimeWindow = (typeof restockTimeWindows)[number];
 
+export type RestockedProduct = Readonly<{
+  id: string;
+  name: string;
+  sourceUrl: string;
+}>;
+
 export type RestockEventGroup = Readonly<{
   id: string;
   detectedAt: string;
@@ -51,6 +58,7 @@ export type RestockEventGroup = Readonly<{
   timeLabel: string;
   weekday: Weekday;
   timeWindow: RestockTimeWindow;
+  products: readonly RestockedProduct[];
 }>;
 
 export type WeekdayRestockPoint = Readonly<{

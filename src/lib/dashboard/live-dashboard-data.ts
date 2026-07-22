@@ -36,6 +36,11 @@ export type DashboardStateRecord = Readonly<{
 export type DashboardRestockEventRecord = Readonly<{
   id: string;
   detectedAt: Date;
+  products: readonly Readonly<{
+    id: string;
+    name: string;
+    sourceUrl: string;
+  }>[];
 }>;
 
 export type DashboardMonitoringRecords = Readonly<{
@@ -77,6 +82,11 @@ export type LiveDashboardData = Readonly<{
       localDate: string;
       weekday: Weekday;
       localHour: number;
+      products: readonly Readonly<{
+        id: string;
+        name: string;
+        sourceUrl: string;
+      }>[];
     }>[];
     weekdayCounts: readonly Readonly<{
       weekday: Weekday;
@@ -280,14 +290,31 @@ export function buildLiveDashboardData(
   const sortedRestockEvents = [...records.restockEvents].sort(
     (left, right) => right.detectedAt.getTime() - left.detectedAt.getTime(),
   );
-  const restockEvents = sortedRestockEvents.map((event) => ({
-    id: event.id,
-    detectedAt: assertValidDate(
-      event.detectedAt,
-      "Restock event timestamp",
-    ).toISOString(),
-    ...readZonedDate(event.detectedAt),
-  }));
+  const restockEvents = sortedRestockEvents.map((event) => {
+    const productIds = new Set(event.products.map((product) => product.id));
+    const productsAreValid = event.products.every(
+      (product) =>
+        product.id.trim().length > 0 &&
+        product.name.trim().length > 0 &&
+        product.sourceUrl.trim().length > 0,
+    );
+
+    if (!productsAreValid || productIds.size !== event.products.length) {
+      throw new InvalidDashboardMonitoringRecordsError(
+        "A restock event has invalid product snapshots.",
+      );
+    }
+
+    return {
+      id: event.id,
+      detectedAt: assertValidDate(
+        event.detectedAt,
+        "Restock event timestamp",
+      ).toISOString(),
+      ...readZonedDate(event.detectedAt),
+      products: event.products,
+    };
+  });
   const today = readZonedDate(now).localDate;
   const eventsToday = restockEvents.filter(
     (event) => event.localDate === today,
