@@ -4,8 +4,8 @@ MatchaMon is a portfolio side project for monitoring Marukyu Koyamaen Principal
 Matcha availability and visualizing its restock rhythm.
 
 The current app includes a responsive live dashboard, preview-only UI states,
-an hourly server-side catalog checker, and aggregate plus product-level
-monitoring persistence.
+an hourly server-side catalog checker, aggregate plus product-level monitoring
+persistence, and personal Pushover restock alerts.
 
 ## Requirements
 
@@ -93,6 +93,8 @@ latest trusted state of each catalog product internally:
   transitions.
 - `stock_event_products` preserves the product names and URLs attached to each
   grouped restock event.
+- `notification_deliveries` is an outbox and delivery log for Pushover alerts,
+  including skipped, failed, retried, and successful sends.
 
 The first successful product snapshot establishes a baseline. A grouped
 restock event is only created when one or more previously known products later
@@ -100,7 +102,7 @@ change from `sold_out` to `available`; newly discovered products are baselined
 without creating an event. An `unknown` check never replaces the last known
 successful aggregate or product state.
 
-All five tables have Row Level Security enabled without browser-facing
+All six tables have Row Level Security enabled without browser-facing
 policies. Database access is reserved for server-side code.
 
 Copy `.env.example` to `.env.local` and provide two Supabase Postgres connection
@@ -125,10 +127,30 @@ npm run db:migrate
 ```
 
 The protected catalog checker writes successful aggregate checks and their
-product snapshots and grouped restock event items in one transaction.
-Concurrent checks share a transaction-level lock so that state updates remain
-serialized. Failed checks are recorded without updating the last trusted
-product snapshots.
+product snapshots, grouped restock event items, and their notification outbox
+record in one transaction. Concurrent checks share a transaction-level lock so
+that state updates remain serialized. Failed checks are recorded without
+updating the last trusted product snapshots.
+
+## Pushover Restock Alerts
+
+Set `PUSHOVER_APP_TOKEN` and `PUSHOVER_USER_KEY` in `.env.local` and in the
+Vercel deployment environment. Both values stay server-only and must never be
+committed.
+
+An alert is queued only when a known product changes from `sold_out` to
+`available`. Tenju (`1111020c1`) and Kiwami Choan (`1g36020c1`) remain in the
+monitoring history but are excluded from personal alerts. If a grouped restock
+contains other products, only those eligible products appear in the push; if
+the grouped restock contains only excluded products, the delivery is recorded
+as `skipped`.
+
+The database transaction finishes before MatchaMon calls Pushover, so a
+provider failure cannot erase a catalog result. Temporary network, rate-limit,
+and server failures are retried on a later monitor run, up to five attempts.
+Non-retryable API rejections remain visible as failed deliveries without being
+sent repeatedly. The unique event/channel constraint prevents duplicate outbox
+records for one restock event.
 
 ## Automatic Monitoring
 

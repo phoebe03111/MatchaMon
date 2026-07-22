@@ -4,6 +4,7 @@ import {
   persistCatalogCheckFailure,
   persistCatalogCheckSuccess,
 } from "@/db/catalog-monitor";
+import { dispatchPendingPushoverNotifications } from "@/db/notification-deliveries";
 import { checkMarukyuKoyamaenCatalogWithBrowserless } from "@/lib/catalog/browserless-marukyu-koyamaen-catalog";
 import {
   MarukyuKoyamaenCatalogError,
@@ -22,6 +23,12 @@ vi.mock("@/db/catalog-monitor", () => {
   };
 });
 
+vi.mock("@/db/notification-deliveries", () => {
+  return {
+    dispatchPendingPushoverNotifications: vi.fn(),
+  };
+});
+
 import { POST } from "@/app/api/monitor/check/route";
 
 const checkCatalogMock = vi.mocked(
@@ -29,6 +36,9 @@ const checkCatalogMock = vi.mocked(
 );
 const persistFailureMock = vi.mocked(persistCatalogCheckFailure);
 const persistSuccessMock = vi.mocked(persistCatalogCheckSuccess);
+const dispatchNotificationsMock = vi.mocked(
+  dispatchPendingPushoverNotifications,
+);
 const endpointUrl = "http://localhost/api/monitor/check";
 const successfulCatalogResult = {
   catalogUrl:
@@ -74,6 +84,20 @@ describe("POST /api/monitor/check", () => {
     checkCatalogMock.mockReset();
     persistFailureMock.mockReset();
     persistSuccessMock.mockReset();
+    dispatchNotificationsMock.mockReset();
+    persistSuccessMock.mockResolvedValue({
+      checkRunId: "check-run-id",
+      eventId: null,
+      eventType: null,
+      restockedProducts: [],
+      notificationDelivery: null,
+    });
+    dispatchNotificationsMock.mockResolvedValue({
+      status: "idle",
+      attempted: 0,
+      sent: 0,
+      failed: 0,
+    });
   });
 
   afterEach(() => {
@@ -156,12 +180,18 @@ describe("POST /api/monitor/check", () => {
           { id: "1151020c1", status: "available" },
         ],
       },
+      notification: {
+        queued: null,
+        status: "idle",
+        attempted: 0,
+      },
     });
     expect(checkCatalogMock).toHaveBeenCalledOnce();
     expect(checkCatalogMock).toHaveBeenCalledWith({
       apiToken: "test-browserless-token",
     });
     expect(persistSuccessMock).toHaveBeenCalledWith(successfulCatalogResult);
+    expect(dispatchNotificationsMock).toHaveBeenCalledOnce();
   });
 
   it("reports a Cloudflare challenge as a blocked source", async () => {
@@ -238,5 +268,27 @@ describe("POST /api/monitor/check", () => {
       },
     });
     expect(consoleError).toHaveBeenCalledOnce();
+    expect(dispatchNotificationsMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the saved catalog result visible when Pushover fails", async () => {
+    configureMonitor();
+    checkCatalogMock.mockResolvedValue(successfulCatalogResult);
+    dispatchNotificationsMock.mockResolvedValue({
+      status: "failed",
+      attempted: 1,
+      sent: 0,
+      failed: 1,
+    });
+
+    const response = await POST(createRequest("test-monitor-secret"));
+
+    expect(response.status).toBe(502);
+    await expect(response.json()).resolves.toMatchObject({
+      ok: false,
+      result: { checkedAt: successfulCatalogResult.checkedAt },
+      error: { code: "notification_failed" },
+    });
+    expect(persistSuccessMock).toHaveBeenCalledOnce();
   });
 });

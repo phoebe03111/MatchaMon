@@ -7,6 +7,7 @@ import {
   catalogCheckRuns,
   catalogProductStates,
   catalogState,
+  notificationDeliveries,
   stockEventProducts,
   stockEvents,
 } from "@/db/schema";
@@ -20,6 +21,7 @@ import {
   getRestockedCatalogProducts,
   type RestockedCatalogProduct,
 } from "@/lib/monitor/product-state";
+import { prepareRestockNotification } from "@/lib/notifications/restock-notification";
 
 const CATALOG_STATE_ADVISORY_LOCK_KEY = 77_642_001;
 
@@ -34,6 +36,10 @@ export type PersistedCatalogCheck = Readonly<{
   eventId: string | null;
   eventType: CatalogStockEventType | null;
   restockedProducts: readonly RestockedCatalogProduct[];
+  notificationDelivery: Readonly<{
+    id: string;
+    status: "pending" | "skipped";
+  }> | null;
 }>;
 
 function assertValidDate(value: Date) {
@@ -153,6 +159,8 @@ export async function persistCatalogCheckSuccess(
           ? "sold_out"
           : null;
     let eventId: string | null = null;
+    let notificationDelivery: PersistedCatalogCheck["notificationDelivery"] =
+      null;
 
     if (eventType) {
       const [event] = await transaction
@@ -179,6 +187,44 @@ export async function persistCatalogCheckSuccess(
             sourceUrl: product.sourceUrl,
           })),
         );
+
+        const notification = prepareRestockNotification(
+          restockedProducts,
+          check.catalogUrl,
+        );
+        const [delivery] = await transaction
+          .insert(notificationDeliveries)
+          .values(
+            notification.status === "pending"
+              ? {
+                  stockEventId: event.id,
+                  channel: "pushover",
+                  status: "pending",
+                  payload: notification.payload,
+                  createdAt: checkedAt,
+                  updatedAt: checkedAt,
+                }
+              : {
+                  stockEventId: event.id,
+                  channel: "pushover",
+                  status: "skipped",
+                  skipReason: notification.reason,
+                  createdAt: checkedAt,
+                  updatedAt: checkedAt,
+                },
+          )
+          .returning({
+            id: notificationDeliveries.id,
+          });
+
+        if (!delivery) {
+          throw new Error("The restock notification was not queued.");
+        }
+
+        notificationDelivery = {
+          id: delivery.id,
+          status: notification.status,
+        };
       }
     }
 
@@ -210,6 +256,7 @@ export async function persistCatalogCheckSuccess(
       eventId,
       eventType,
       restockedProducts,
+      notificationDelivery,
     };
   });
 }

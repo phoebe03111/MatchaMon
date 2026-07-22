@@ -6,6 +6,7 @@ import {
   persistCatalogCheckFailure,
   persistCatalogCheckSuccess,
 } from "@/db/catalog-monitor";
+import { dispatchPendingPushoverNotifications } from "@/db/notification-deliveries";
 import { checkMarukyuKoyamaenCatalogWithBrowserless } from "@/lib/catalog/browserless-marukyu-koyamaen-catalog";
 import {
   MarukyuKoyamaenCatalogError,
@@ -52,6 +53,21 @@ function persistenceErrorResponse() {
       },
     },
     500,
+  );
+}
+
+function notificationErrorResponse(result: unknown) {
+  return jsonResponse(
+    {
+      ok: false,
+      result,
+      error: {
+        code: "notification_failed",
+        message:
+          "The catalog result was saved, but a restock notification could not be delivered.",
+      },
+    },
+    502,
   );
 }
 
@@ -177,12 +193,37 @@ export async function POST(request: Request) {
     return catalogErrorResponse(error);
   }
 
+  let persistedCheck;
+
   try {
-    await persistCatalogCheckSuccess(result);
+    persistedCheck = await persistCatalogCheckSuccess(result);
   } catch (error) {
     console.error("Failed to persist a successful catalog check.", error);
     return persistenceErrorResponse();
   }
 
-  return jsonResponse({ ok: true, result }, 200);
+  let notification;
+
+  try {
+    notification = await dispatchPendingPushoverNotifications();
+  } catch (error) {
+    console.error("Failed to process Pushover notification deliveries.", error);
+    return notificationErrorResponse(result);
+  }
+
+  if (notification.status === "failed") {
+    return notificationErrorResponse(result);
+  }
+
+  return jsonResponse(
+    {
+      ok: true,
+      result,
+      notification: {
+        queued: persistedCheck.notificationDelivery?.status ?? null,
+        ...notification,
+      },
+    },
+    200,
+  );
 }

@@ -11,6 +11,7 @@ import {
   catalogCheckRuns,
   catalogProductStates,
   catalogState,
+  notificationDeliveries,
   stockEventProducts,
   stockEvents,
 } from "@/db/schema";
@@ -62,6 +63,12 @@ function createDatabaseDouble(options: DatabaseDoubleOptions = {}) {
   const eventReturning = vi.fn(async () => [{ id: "stock-event-id" }]);
   const eventValues = vi.fn(() => ({ returning: eventReturning }));
   const eventProductValues = vi.fn(async () => undefined);
+  const notificationReturning = vi.fn(async () => [
+    { id: "notification-delivery-id" },
+  ]);
+  const notificationValues = vi.fn(() => ({
+    returning: notificationReturning,
+  }));
   const insert = vi.fn((table) => {
     if (table === catalogCheckRuns) {
       return { values: checkRunValues };
@@ -81,6 +88,10 @@ function createDatabaseDouble(options: DatabaseDoubleOptions = {}) {
 
     if (table === stockEventProducts) {
       return { values: eventProductValues };
+    }
+
+    if (table === notificationDeliveries) {
+      return { values: notificationValues };
     }
 
     throw new Error("Unexpected table in database double.");
@@ -122,6 +133,7 @@ function createDatabaseDouble(options: DatabaseDoubleOptions = {}) {
     eventProductValues,
     eventValues,
     insert,
+    notificationValues,
     productUpsert,
     productValues,
   };
@@ -138,6 +150,7 @@ describe("catalog product snapshot persistence", () => {
       eventId: null,
       eventType: null,
       restockedProducts: [],
+      notificationDelivery: null,
     });
 
     expect(database.productValues).toHaveBeenCalledWith([
@@ -209,6 +222,10 @@ describe("catalog product snapshot persistence", () => {
           sourceUrl: "https://example.com/products/tenju",
         },
       ],
+      notificationDelivery: {
+        id: "notification-delivery-id",
+        status: "pending",
+      },
     });
 
     expect(database.eventValues).toHaveBeenCalledWith({
@@ -224,6 +241,23 @@ describe("catalog product snapshot persistence", () => {
         sourceUrl: "https://example.com/products/tenju",
       },
     ]);
+    expect(database.notificationValues).toHaveBeenCalledWith({
+      stockEventId: "stock-event-id",
+      channel: "pushover",
+      status: "pending",
+      payload: {
+        catalogUrl: "https://example.com/catalog",
+        products: [
+          {
+            id: "tenju",
+            name: "Tenju",
+            sourceUrl: "https://example.com/products/tenju",
+          },
+        ],
+      },
+      createdAt: checkedAt,
+      updatedAt: checkedAt,
+    });
   });
 
   it("does not create an event while product states remain unchanged", async () => {
@@ -241,6 +275,49 @@ describe("catalog product snapshot persistence", () => {
 
     expect(database.eventValues).not.toHaveBeenCalled();
     expect(database.eventProductValues).not.toHaveBeenCalled();
+    expect(database.notificationValues).not.toHaveBeenCalled();
+  });
+
+  it("records an excluded-only restock as a skipped notification", async () => {
+    const database = createDatabaseDouble({
+      previousCatalogStatus: "sold_out",
+      previousProductStates: [
+        { productId: "1111020c1", latestStatus: "sold_out" },
+      ],
+    });
+    const excludedRestockCheck = {
+      ...successfulCheck,
+      productCount: 1,
+      availableCount: 1,
+      soldOutCount: 0,
+      products: [
+        {
+          id: "1111020c1",
+          name: "Tenju",
+          sourceUrl: "https://example.com/products/1111020c1",
+          status: "available" as const,
+        },
+      ],
+    };
+
+    await expect(
+      persistCatalogCheckSuccess(excludedRestockCheck, database.database),
+    ).resolves.toMatchObject({
+      eventType: "restock",
+      notificationDelivery: {
+        id: "notification-delivery-id",
+        status: "skipped",
+      },
+    });
+
+    expect(database.notificationValues).toHaveBeenCalledWith({
+      stockEventId: "stock-event-id",
+      channel: "pushover",
+      status: "skipped",
+      skipReason: "all_restocked_products_excluded",
+      createdAt: checkedAt,
+      updatedAt: checkedAt,
+    });
   });
 
   it("does not touch trusted product snapshots after a failed check", async () => {

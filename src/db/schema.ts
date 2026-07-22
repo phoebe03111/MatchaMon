@@ -3,6 +3,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -12,6 +13,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+
+import type { RestockNotificationPayload } from "@/lib/notifications/restock-notification";
 
 export const catalogObservationStatuses = [
   "available",
@@ -26,6 +29,16 @@ export const stockEventTypes = ["restock", "sold_out"] as const;
 export const productAvailabilityStatuses = [
   "available",
   "sold_out",
+] as const;
+
+export const notificationChannels = ["pushover"] as const;
+
+export const notificationDeliveryStatuses = [
+  "pending",
+  "processing",
+  "sent",
+  "failed",
+  "skipped",
 ] as const;
 
 export const catalogObservationStatus = pgEnum(
@@ -43,6 +56,16 @@ export const stockEventType = pgEnum("stock_event_type", stockEventTypes);
 export const productAvailabilityStatus = pgEnum(
   "product_availability_status",
   productAvailabilityStatuses,
+);
+
+export const notificationChannel = pgEnum(
+  "notification_channel",
+  notificationChannels,
+);
+
+export const notificationDeliveryStatus = pgEnum(
+  "notification_delivery_status",
+  notificationDeliveryStatuses,
 );
 
 export const catalogCheckRuns = pgTable(
@@ -247,6 +270,96 @@ export const stockEventProducts = pgTable(
   ],
 ).enableRLS();
 
+export const notificationDeliveries = pgTable(
+  "notification_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    stockEventId: uuid("stock_event_id")
+      .notNull()
+      .references(() => stockEvents.id, { onDelete: "cascade" }),
+    channel: notificationChannel("channel").default("pushover").notNull(),
+    status: notificationDeliveryStatus("status").notNull(),
+    payload: jsonb("payload").$type<RestockNotificationPayload>(),
+    attemptCount: integer("attempt_count").default(0).notNull(),
+    lastAttemptedAt: timestamp("last_attempted_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    nextAttemptAt: timestamp("next_attempt_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    sentAt: timestamp("sent_at", {
+      mode: "date",
+      withTimezone: true,
+    }),
+    providerRequestId: text("provider_request_id"),
+    lastErrorCode: text("last_error_code"),
+    lastErrorMessage: text("last_error_message"),
+    skipReason: text("skip_reason"),
+    createdAt: timestamp("created_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", {
+      mode: "date",
+      withTimezone: true,
+    })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("notification_deliveries_event_channel_unique").on(
+      table.stockEventId,
+      table.channel,
+    ),
+    index("notification_deliveries_dispatch_idx").on(
+      table.channel,
+      table.status,
+      table.nextAttemptAt,
+      table.createdAt,
+    ),
+    check(
+      "notification_deliveries_attempt_count_check",
+      sql`${table.attemptCount} >= 0`,
+    ),
+    check(
+      "notification_deliveries_payload_check",
+      sql`
+        (
+          ${table.status} = 'skipped'
+          and ${table.payload} is null
+          and ${table.skipReason} is not null
+        )
+        or
+        (
+          ${table.status} <> 'skipped'
+          and ${table.payload} is not null
+          and ${table.skipReason} is null
+        )
+      `,
+    ),
+    check(
+      "notification_deliveries_sent_check",
+      sql`
+        (
+          ${table.status} = 'sent'
+          and ${table.sentAt} is not null
+          and ${table.providerRequestId} is not null
+        )
+        or
+        (
+          ${table.status} <> 'sent'
+          and ${table.sentAt} is null
+          and ${table.providerRequestId} is null
+        )
+      `,
+    ),
+  ],
+).enableRLS();
+
 export type CatalogCheckRun = typeof catalogCheckRuns.$inferSelect;
 export type NewCatalogCheckRun = typeof catalogCheckRuns.$inferInsert;
 export type CatalogProductState = typeof catalogProductStates.$inferSelect;
@@ -257,3 +370,6 @@ export type StockEvent = typeof stockEvents.$inferSelect;
 export type NewStockEvent = typeof stockEvents.$inferInsert;
 export type StockEventProduct = typeof stockEventProducts.$inferSelect;
 export type NewStockEventProduct = typeof stockEventProducts.$inferInsert;
+export type NotificationDelivery = typeof notificationDeliveries.$inferSelect;
+export type NewNotificationDelivery =
+  typeof notificationDeliveries.$inferInsert;
