@@ -2,6 +2,7 @@ import { Activity, CalendarDays, History } from "lucide-react";
 
 import { PatternInsights } from "@/components/dashboard/pattern-insights";
 import { RestockWeekdayChart } from "@/components/dashboard/restock-weekday-chart";
+import { MatchaMon } from "@/components/matchamon";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -127,10 +128,19 @@ export function RestockTrendsSection({
             context for checking the real shop, never a guarantee.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Activity className="size-4 text-matcha" aria-hidden="true" />
-          {restockPatternSummary.totalEvents} restock event
-          {restockPatternSummary.totalEvents === 1 ? "" : "s"}
+        <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-3">
+          <MatchaMon
+            state="searching"
+            size={128}
+            label="MatchaMon checking for a restock pattern"
+            loop
+            className="h-auto w-20 shrink-0 sm:w-28"
+          />
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Activity className="size-4 text-matcha" aria-hidden="true" />
+            {restockPatternSummary.totalEvents} restock event
+            {restockPatternSummary.totalEvents === 1 ? "" : "s"}
+          </div>
         </div>
       </div>
 

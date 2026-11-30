@@ -1,6 +1,7 @@
 import { ArrowUpRight, Leaf } from "lucide-react";
 
 import { DashboardUnavailable } from "@/components/dashboard/dashboard-unavailable";
+import { NotificationAccess } from "@/components/dashboard/notification-access";
 import { RecentRestockActivity } from "@/components/dashboard/recent-restock-activity";
 import { RestockStatusSection } from "@/components/dashboard/restock-status-section";
 import { RestockTrendsSection } from "@/components/dashboard/restock-trends-section";
@@ -36,7 +37,7 @@ export default async function Home() {
         className="absolute -left-32 top-[28rem] -z-10 size-80 rounded-full border border-matcha/10 sm:size-[28rem]"
       />
 
-      <header className="border-b border-border/70 bg-cream/65 backdrop-blur-sm">
+      <header className="backdrop-blur-sm">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <span
@@ -48,9 +49,6 @@ export default async function Home() {
             <div className="min-w-0">
               <p className="font-display text-2xl leading-none font-semibold tracking-[-0.025em] text-matcha-deep">
                 MatchaMon
-              </p>
-              <p className="mt-1 hidden truncate text-xs text-muted-foreground sm:block">
-                Hourly Marukyu Koyamaen availability monitoring
               </p>
             </div>
           </div>
@@ -73,24 +71,14 @@ export default async function Home() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-5 py-12 sm:px-8 sm:py-16 lg:px-10 lg:py-20">
-        <section className="mx-auto max-w-4xl text-center">
-          <Badge
-            variant="outline"
-            className="mb-5 border-matcha/25 bg-paper/60 px-3 py-1 text-[0.68rem] font-semibold tracking-[0.18em] text-matcha-deep uppercase"
-          >
-            Live hourly monitoring
-          </Badge>
-          <h1 className="font-display text-[clamp(3.35rem,9vw,7.4rem)] leading-[0.87] font-semibold tracking-[-0.06em] text-matcha-deep">
-            One glance, then straight to the tea shop.
+      <main className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8 sm:py-12 lg:px-10 lg:py-14">
+        <section className="mx-auto max-w-3xl text-center">
+          <h1 className="font-display text-[clamp(2.35rem,5.5vw,4rem)] leading-[0.95] font-semibold tracking-[-0.045em] text-matcha-deep">
+            I love you so matcha
           </h1>
-          <p className="mx-auto mt-7 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-            A simple shop-level signal for Marukyu Koyamaen matcha
-            availability and restock rhythm.
-          </p>
-          <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Checks run about once an hour and can be delayed. Always confirm
-            availability on the official catalog before ordering.
+          <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+            A restock history for Marukyu Koyamaen matcha. Monitoring is
+            paused, so always check the official catalog before ordering.
           </p>
         </section>
 
@@ -98,7 +86,7 @@ export default async function Home() {
           <>
             <RestockStatusSection
               viewModel={dashboard.status}
-              className="mt-12 lg:mt-16"
+              className="mt-10 lg:mt-12"
             />
 
             <Separator className="my-16 bg-border/70 sm:my-20" />
@@ -134,6 +122,10 @@ export default async function Home() {
         ) : (
           <DashboardUnavailable className="mt-12 lg:mt-16" />
         )}
+
+        <Separator className="my-16 bg-border/70 sm:my-20" />
+
+        <NotificationAccess />
       </main>
 
       <footer className="border-t border-border/70 px-5 py-8 sm:px-8 lg:px-10">

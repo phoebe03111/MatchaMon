@@ -116,12 +116,12 @@ export function MatchaMon({
         rx="105"
         ry="20"
         fill={P.shadow}
-        opacity=".65"
+        opacity={0.65}
         animate={
           shouldAnimate
             ? is('restocked')
               ? { scaleX: [1, 0.8, 1], opacity: [0.65, 0.35, 0.65] }
-              : { scaleX: [1, 1.03, 1] }
+              : { scaleX: [1, 1.03, 1], opacity: 0.65 }
             : { scaleX: 1, opacity: 0.65 }
         }
         transition={{

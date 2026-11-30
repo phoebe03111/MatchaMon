@@ -17,7 +17,7 @@ const manrope = Manrope({
 export const metadata: Metadata = {
   title: "MatchaMon",
   applicationName: "MatchaMon",
-  description: "Hourly Marukyu Koyamaen availability and restock tracking",
+  description: "Marukyu Koyamaen matcha availability and restock history",
 };
 
 export default function RootLayout({
