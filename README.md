@@ -11,12 +11,10 @@ So I built MatchaMon: a small web app that tracks Marukyu Koyamaen's inventory c
 The app features:
 
 - 🍵 A responsive Next.js dashboard with an animated matcha mascot
-- 🔍 Browser-based inventory monitoring on an hourly schedule
+- 🔍 Browser-based inventory monitoring on an hourly schedule (paused)
 - 📦 Product-level restock and availability change detection
 - 📈 Historical restock trend tracking
-- 🔔 Personal Pushover notifications for restock alerts
-
-Built out of curiosity, caffeine, and a little too much matcha obsession.
+- 🔔 Personal Pushover notifications for restock alerts (paused)
 
 <p align="center">
   <img src="public/restock-alerts-screenshot.png" width="280" alt="A phone showing four MatchaMon restock alerts, each listing the teas that came back in stock on a given day." />
@@ -26,37 +24,27 @@ Built out of curiosity, caffeine, and a little too much matcha obsession.
 
 ## Project Status
 
-**Scheduled monitoring is paused.** MatchaMon tracked the live catalog until the store stopped showing stock status to logged-out visitors. Today the 11 catalog cards carry no in-stock or sold-out marker unless you are signed in, while the same pages showed one earlier.
-
-I confirmed this by loading the catalog in a logged-out browser and comparing it with the signed-in view. I could not find an official announcement, and I do not know the exact date of the change, so treat the cause as my best explanation rather than a confirmed fact.
-
-The monitor reacted the way it was designed to: the parser refuses to guess, records a failed check, and leaves the last trusted state untouched. It did not report fake availability. I did not automate a signed-in session, because that would mean handling store credentials and working around the shop's own access rules. The code, tests, and architecture are unchanged, and the pipeline would work with any source that exposes stock publicly.
+**Scheduled monitoring is paused.** The store stopped showing stock status to logged-out visitors, which is my best explanation from comparing the logged-out and signed-in catalog rather than a confirmed announcement. The monitor failed safely, as designed: the parser refused to guess, recorded failed checks, and left the last trusted state untouched. The full story, including why I did not automate a signed-in session, is in the [case study](docs/case-study-reaching-the-catalog.md#postscript-the-source-changed-again).
 
 ## Highlights
 
 - Provides a clear shop-level status signal (**restocked**, **quiet**, **checking**, or **unavailable**) with an animated SVG mascot that reflects the monitor's live state.
-- Detects newly available products during restocks and links directly to their official product pages.
+- Detected newly available products during restocks and linked directly to their official product pages.
 - Generates weekday patterns and recent activity insights based on real inventory observations.
-- Sends Pushover alerts only for meaningful `sold_out → available` transitions, with support for personal product exclusions.
+- Sent Pushover alerts only for meaningful `sold_out → available` transitions, with support for personal product exclusions.
 - Separates failed checks, trusted inventory state, restock events, and notification delivery attempts for easier monitoring and debugging.
 
 ## The Monitoring Experiment
 
-The most interesting part of this project was not the dashboard. It was getting a trustworthy signal from the source site.
+The most interesting part of this project was not the dashboard. It was getting a trustworthy signal from the source site. A plain HTTP request with Cheerio was blocked by Cloudflare in production, a local Playwright browser proved the catalog was still reachable, and Browserless stealth mode finally rendered the real catalog: 11 products, with availability states that matched the site.
 
-The first checker used a normal HTTP request and Cheerio. It worked against a saved catalog page, but the production request was intercepted by Cloudflare. A local Playwright browser confirmed that the catalog itself was still reachable, although it sometimes required a human security check. The first remote Browserless attempt hit the same challenge. Browserless stealth mode finally rendered the real catalog successfully: 11 products, with individual availability states that matched the site.
-
-I kept the useful part of the original approach. Playwright handles the browser session, then Cheerio parses the rendered HTML deterministically. MatchaMon does not use a residential proxy or automatic CAPTCHA solving; if the source cannot be trusted, the check fails visibly and the last known-good state stays intact.
-
-That try-and-error shaped the rest of the architecture: external services are allowed to fail, but a failure should never silently become fake availability data.
-
-The full story, with commits for each attempt, is in [Case study: getting a trustworthy signal from a protected store page](docs/case-study-reaching-the-catalog.md).
+Playwright now handles the browser session, then Cheerio parses the rendered HTML deterministically. There is no residential proxy or automatic CAPTCHA solving. If the source cannot be trusted, the check fails visibly and never becomes fake availability data. The full story, with commits for each attempt, is in the [case study](docs/case-study-reaching-the-catalog.md).
 
 ## How It Works
 
 ```mermaid
 flowchart LR
-  A[GitHub Actions<br/>hourly schedule] --> B[Protected Next.js<br/>monitor endpoint]
+  A[GitHub Actions<br/>hourly schedule, paused] --> B[Protected Next.js<br/>monitor endpoint]
   B --> C[Browserless stealth<br/>Playwright session]
   C --> D[Marukyu Koyamaen<br/>official catalog]
   C --> E[Cheerio parser<br/>product snapshots]
@@ -80,9 +68,10 @@ Two products outside my personal budget still remain in the history but do not t
 
 ## Engineering Practices
 
-- Unit tests for the parser, state transitions, and notification outbox (Vitest).
-- `scripts/verify.sh` runs typecheck, lint, tests, and change-size guards in one command; add `--full` to include the production build.
-- `AGENTS.md` documents the commands and architecture rules for AI coding assistants (`CLAUDE.md` imports it), so AI-assisted changes go through the same verification gate.
+- **Tests:** 49 Vitest cases across 11 test files cover the parser, state transitions, and notification outbox. The parser is tested against saved HTML fixtures, including a Cloudflare security-verification page added in the very first checker commit, so a challenge page can never parse as "everything sold out".
+- **`scripts/verify.sh`** runs typecheck, lint, and tests, then three guards on the change: a secrets guard (no `.env` files and no credential-like lines), a scope guard (file and line limits), and a migration guard (warns when the schema changes without a migration). Add `--full` to include the production build.
+- **`AGENTS.md`** (imported by `CLAUDE.md`) gives AI coding assistants the same rules: never read or commit secrets, never call live services from tests, and never let a failed check become fake availability data. AI-assisted changes go through the same verification gate.
+- **Protected endpoint:** `POST /api/monitor/check` requires a bearer secret, compared in constant time with Node's `timingSafeEqual`.
 
 ## Tech Stack
 
