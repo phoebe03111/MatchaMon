@@ -1,8 +1,10 @@
 name: Monitor Marukyu catalog
 
 on:
-  schedule:
-    - cron: "23 * * * *"
+  # Scheduled monitoring is paused: the source no longer shows stock status to
+  # logged-out visitors (see README "Project Status"). To resume, restore:
+  #   schedule:
+  #     - cron: "23 * * * *"
   workflow_dispatch:
 
 concurrency:
