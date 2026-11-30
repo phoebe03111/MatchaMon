@@ -124,8 +124,8 @@ export function RestockTrendsSection({
             Restock rhythm
           </h2>
           <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-            A simple view of when grouped restock events appeared—useful
-            context for checking the real shop, never a guarantee.
+            A simple view of when grouped restock events appeared. It is
+            useful context for checking the real shop, never a guarantee.
           </p>
         </div>
         <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-3">

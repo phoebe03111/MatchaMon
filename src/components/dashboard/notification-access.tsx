@@ -46,9 +46,9 @@ export function NotificationAccess({ className }: NotificationAccessProps) {
             </h2>
             <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
               While monitoring was live, MatchaMon pushed an alert the moment a
-              sold-out tea came back—no need to keep the dashboard open. Alerts
-              reached a single test device, and they will return if the store
-              shows stock publicly again.
+              sold-out tea came back, so there was no need to keep the
+              dashboard open. Alerts reached a single test device, and they
+              will return if the store shows stock publicly again.
             </p>
           </div>
 

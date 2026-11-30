@@ -4,7 +4,7 @@
 
 [View the dashboard](https://matcha-mon.vercel.app) (shows the last trusted data; scheduled monitoring is currently paused, see [Project Status](#project-status))
 
-After getting hooked on matcha, I found myself constantly checking Marukyu Koyamaen — one of my favorite matcha producers — only to find that many products were almost always sold out. I wanted a better way to know when something came back in stock, and I was curious whether the store's restock patterns followed any kind of rhythm.
+After getting hooked on matcha, I found myself constantly checking Marukyu Koyamaen, one of my favorite matcha producers, only to find that many products were almost always sold out. I wanted a better way to know when something came back in stock, and I was curious whether the store's restock patterns followed any kind of rhythm.
 
 So I built MatchaMon: a small web app that tracks Marukyu Koyamaen's inventory changes and turns restocking into something easier (and a little more fun) to follow.
 
@@ -34,7 +34,7 @@ The monitor reacted the way it was designed to: the parser refuses to guess, rec
 
 ## Highlights
 
-- Provides a clear shop-level status signal — **restocked**, **quiet**, **checking**, or **unavailable** — with an animated SVG mascot that reflects the monitor's live state.
+- Provides a clear shop-level status signal (**restocked**, **quiet**, **checking**, or **unavailable**) with an animated SVG mascot that reflects the monitor's live state.
 - Detects newly available products during restocks and links directly to their official product pages.
 - Generates weekday patterns and recent activity insights based on real inventory observations.
 - Sends Pushover alerts only for meaningful `sold_out → available` transitions, with support for personal product exclusions.
@@ -76,7 +76,7 @@ Every successful check is compared with the previous trusted snapshot:
 - The restock event and notification outbox row are committed together.
 - Pushover is called only after that transaction succeeds, so notification downtime cannot erase monitoring data.
 
-Two products outside my personal budget still remain in the history but do not trigger a push notification. This keeps monitoring truth separate from notification preference—a tiny decision that made the data model much cleaner.
+Two products outside my personal budget still remain in the history but do not trigger a push notification. This keeps monitoring truth separate from notification preference. It was a tiny decision that made the data model much cleaner.
 
 ## Engineering Practices
 

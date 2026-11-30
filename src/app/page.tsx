@@ -74,7 +74,7 @@ export default async function Home() {
       <main className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8 sm:py-12 lg:px-10 lg:py-14">
         <section className="mx-auto max-w-3xl text-center">
           <h1 className="font-display text-[clamp(2.35rem,5.5vw,4rem)] leading-[0.95] font-semibold tracking-[-0.045em] text-matcha-deep">
-            I love you so matcha
+            🍵
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
             A restock history for Marukyu Koyamaen matcha. Monitoring is
@@ -111,7 +111,7 @@ export default async function Home() {
                 </h2>
                 <p className="mt-4 text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
                   Each row groups the products that changed from sold out to
-                  available during one monitoring check—without turning the
+                  available during one monitoring check, without turning the
                   dashboard into a full inventory grid.
                 </p>
               </div>
