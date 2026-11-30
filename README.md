@@ -1,200 +1,152 @@
 # MatchaMon
 
-MatchaMon is a portfolio side project for monitoring Marukyu Koyamaen Principal
-Matcha availability and visualizing its restock rhythm.
+> A small, cheerful restock monitor for Marukyu Koyamaen matcha.
 
-The current app includes a responsive live dashboard, preview-only UI states,
-an hourly server-side catalog checker, aggregate plus product-level monitoring
-persistence, and personal Pushover restock alerts.
+[View the dashboard](https://matcha-mon.vercel.app) (shows the last trusted data; scheduled monitoring is currently paused, see [Project Status](#project-status))
 
-## Requirements
+After getting hooked on matcha, I found myself constantly checking Marukyu Koyamaen — one of my favorite matcha producers — only to find that many products were almost always sold out. I wanted a better way to know when something came back in stock, and I was curious whether the store's restock patterns followed any kind of rhythm.
 
-- Node.js 20.9 or newer (Node.js 22 users should use 22.13 or newer for the
-  current ESLint toolchain)
+So I built MatchaMon: a small web app that tracks Marukyu Koyamaen's inventory changes and turns restocking into something easier (and a little more fun) to follow.
+
+The app features:
+
+- 🍵 A responsive Next.js dashboard with an animated matcha mascot
+- 🔍 Browser-based inventory monitoring on an hourly schedule
+- 📦 Product-level restock and availability change detection
+- 📈 Historical restock trend tracking
+- 🔔 Personal Pushover notifications for restock alerts
+
+Built out of curiosity, caffeine, and a little too much matcha obsession.
+
+<p align="center">
+  <img src="public/restock-alerts-screenshot.png" width="280" alt="A phone showing four MatchaMon restock alerts, each listing the teas that came back in stock on a given day." />
+  <br />
+  <sub>Real Pushover restock alerts from when monitoring was live.</sub>
+</p>
+
+## Project Status
+
+**Scheduled monitoring is paused.** MatchaMon tracked the live catalog until the store stopped showing stock status to logged-out visitors. Today the 11 catalog cards carry no in-stock or sold-out marker unless you are signed in, while the same pages showed one earlier.
+
+I confirmed this by loading the catalog in a logged-out browser and comparing it with the signed-in view. I could not find an official announcement, and I do not know the exact date of the change, so treat the cause as my best explanation rather than a confirmed fact.
+
+The monitor reacted the way it was designed to: the parser refuses to guess, records a failed check, and leaves the last trusted state untouched. It did not report fake availability. I did not automate a signed-in session, because that would mean handling store credentials and working around the shop's own access rules. The code, tests, and architecture are unchanged, and the pipeline would work with any source that exposes stock publicly.
+
+## Highlights
+
+- Provides a clear shop-level status signal — **restocked**, **quiet**, **checking**, or **unavailable** — with an animated SVG mascot that reflects the monitor's live state.
+- Detects newly available products during restocks and links directly to their official product pages.
+- Generates weekday patterns and recent activity insights based on real inventory observations.
+- Sends Pushover alerts only for meaningful `sold_out → available` transitions, with support for personal product exclusions.
+- Separates failed checks, trusted inventory state, restock events, and notification delivery attempts for easier monitoring and debugging.
+
+## The Monitoring Experiment
+
+The most interesting part of this project was not the dashboard. It was getting a trustworthy signal from the source site.
+
+The first checker used a normal HTTP request and Cheerio. It worked against a saved catalog page, but the production request was intercepted by Cloudflare. A local Playwright browser confirmed that the catalog itself was still reachable, although it sometimes required a human security check. The first remote Browserless attempt hit the same challenge. Browserless stealth mode finally rendered the real catalog successfully: 11 products, with individual availability states that matched the site.
+
+I kept the useful part of the original approach. Playwright handles the browser session, then Cheerio parses the rendered HTML deterministically. MatchaMon does not use a residential proxy or automatic CAPTCHA solving; if the source cannot be trusted, the check fails visibly and the last known-good state stays intact.
+
+That try-and-error shaped the rest of the architecture: external services are allowed to fail, but a failure should never silently become fake availability data.
+
+The full story, with commits for each attempt, is in [Case study: getting a trustworthy signal from a protected store page](docs/case-study-reaching-the-catalog.md).
+
+## How It Works
+
+```mermaid
+flowchart LR
+  A[GitHub Actions<br/>hourly schedule] --> B[Protected Next.js<br/>monitor endpoint]
+  B --> C[Browserless stealth<br/>Playwright session]
+  C --> D[Marukyu Koyamaen<br/>official catalog]
+  C --> E[Cheerio parser<br/>product snapshots]
+  E --> F[(Supabase Postgres)]
+  F --> G[Live Next.js<br/>dashboard]
+  F --> H[Notification<br/>outbox]
+  H --> I[Pushover<br/>iPhone alert]
+```
+
+Every successful check is compared with the previous trusted snapshot:
+
+- The first product snapshot creates a baseline and sends no false alerts.
+- Only a known product changing from `sold_out` to `available` creates a restock event.
+- Multiple products changing in one check are grouped into one event.
+- A failed or unknown check is recorded without overwriting trusted product state.
+- An advisory database lock serializes overlapping checks.
+- The restock event and notification outbox row are committed together.
+- Pushover is called only after that transaction succeeds, so notification downtime cannot erase monitoring data.
+
+Two products outside my personal budget still remain in the history but do not trigger a push notification. This keeps monitoring truth separate from notification preference—a tiny decision that made the data model much cleaner.
+
+## Engineering Practices
+
+- Unit tests for the parser, state transitions, and notification outbox (Vitest).
+- `scripts/verify.sh` runs typecheck, lint, tests, and change-size guards in one command; add `--full` to include the production build.
+- `AGENTS.md` documents the commands and architecture rules for AI coding assistants (`CLAUDE.md` imports it), so AI-assisted changes go through the same verification gate.
+
+## Tech Stack
+
+| Area                          | Tools                                                               |
+| ----------------------------- | ------------------------------------------------------------------- |
+| UI                            | Next.js 16, React 19, TypeScript, Tailwind CSS, shadcn/ui, Radix UI |
+| Motion and data visualization | Motion, inline SVG, Recharts                                        |
+| Monitoring                    | Playwright Core, Browserless stealth, Cheerio                       |
+| Data                          | Supabase Postgres, Drizzle ORM                                      |
+| Automation and hosting        | GitHub Actions, Vercel                                              |
+| Notifications                 | Pushover Message API                                                |
+| Quality                       | Vitest, ESLint, strict TypeScript                                   |
+
+## Data Model
+
+The server-side schema uses six Row Level Security-enabled tables with no browser-facing policies:
+
+- `catalog_check_runs` records every successful and failed check.
+- `catalog_product_states` holds the latest trusted state for each product.
+- `catalog_state` provides the current shop-level dashboard snapshot.
+- `stock_events` records grouped restock and sold-out transitions.
+- `stock_event_products` snapshots the products attached to each restock.
+- `notification_deliveries` tracks queued, sent, failed, retried, and skipped Pushover deliveries.
+
+## Running Locally
+
+Requirements:
+
+- Node.js 20.9 or newer
 - npm 10 or newer
 
-## Getting Started
-
-Install dependencies and start the development server:
+Install dependencies, create a local environment file, and start the app:
 
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in a browser.
+Open [http://localhost:3000](http://localhost:3000). The [`/matchamon-preview`](http://localhost:3000/matchamon-preview) route provides restocked, quiet, checking, error, and early-history UI states without changing production data.
 
-## Manual Catalog Probe
+### Environment variables
 
-Set a long, random `MONITOR_SECRET` and a `BROWSERLESS_API_TOKEN` in the
-deployment environment, then make an authorized request to run one catalog
-check through Browserless stealth mode:
+| Variable                | Purpose                                          |
+| ----------------------- | ------------------------------------------------ |
+| `DATABASE_URL`          | Supabase transaction-pooler URL used at runtime  |
+| `DIRECT_DATABASE_URL`   | Direct or session-pooler URL used for migrations |
+| `BROWSERLESS_API_TOKEN` | Authenticates the remote browser session         |
+| `MONITOR_SECRET`        | Protects `POST /api/monitor/check`               |
+| `PUSHOVER_APP_TOKEN`    | Identifies the MatchaMon Pushover application    |
+| `PUSHOVER_USER_KEY`     | Identifies the notification recipient            |
 
-```bash
-curl --request POST \
-  --header "Authorization: Bearer $MONITOR_SECRET" \
-  https://<deployment>/api/monitor/check
-```
+All credentials are server-only. Do not commit `.env.local` or real values in `.env.example`.
 
-The endpoint opens one remote browser session, persists the aggregate result
-and latest product snapshots, and returns them only after the database
-transaction succeeds. It does not run on a schedule, enable a residential
-proxy, solve CAPTCHAs automatically, or retry a blocked request.
+## Production Monitoring
 
-## Browser Catalog Probe
+The `Monitor Marukyu catalog` GitHub Actions workflow calls the protected Vercel endpoint. While monitoring was live it ran at minute 23 of every hour; the schedule is now commented out (see [Project Status](#project-status)), so the workflow only runs when triggered manually. `MONITOR_SECRET` must have the same value in GitHub Actions and Vercel; the remaining runtime credentials live only in Vercel.
 
-When a server request is blocked by the source site's security challenge, use a
-local Google Chrome window to verify that the catalog can still be checked by a
-real browser:
+GitHub treats scheduled workflows as best effort, so real run times drift by hours under load. The offset avoids the busiest part of the hour, but the monitor is intentionally not real-time. An hourly schedule uses roughly 720 Browserless sessions in a 30-day month, so frequency is a cost and source-load decision rather than just a cron expression.
 
-```bash
-npm run probe:catalog:browser
-```
+Temporary Pushover network, rate-limit, and server failures are retried on a later monitor run, up to five attempts. Permanent API rejections are recorded without being sent repeatedly. A unique event/channel constraint prevents two outbox records for the same restock event.
 
-The probe opens Chrome with a dedicated MatchaMon profile. If a security check
-appears, complete it in the opened window within two minutes. The terminal then
-prints the aggregate availability and parsed product snapshots used by the
-server checker.
+## Current Scope
 
-The dedicated browser profile is stored in `.matchamon/`, is excluded from Git,
-and is separate from the Chrome profile used for everyday browsing. This probe
-does not persist a catalog result or run on a schedule.
+MatchaMon is a personal tool and portfolio project, not a general-purpose inventory platform. It monitors one catalog, has one notification recipient, and links users to the official store for purchasing. If the source exposes public stock again, the useful next chapter is collecting enough real history to see whether the restock schedule has a pattern.
 
-### Remote Browserless Probe
-
-To run the production checker from the command line, create a free
-[Browserless](https://www.browserless.io/) account and copy the API token from
-its dashboard. Load the token into the current shell without placing it in shell
-history:
-
-```bash
-read -s "BROWSERLESS_API_TOKEN?Paste Browserless API token: "; echo
-export BROWSERLESS_API_TOKEN
-npm run probe:catalog:browserless
-```
-
-The remote probe and protected API endpoint use Browserless's San Francisco
-stealth endpoint without a residential proxy or automatic CAPTCHA solving. They
-close the remote session as soon as the catalog result or an error is returned.
-The command-line probe does not persist its result; the protected API endpoint
-does. Never commit the API token or place its value in `.env.example`.
-
-## Database Foundation
-
-The Drizzle schema keeps the public dashboard aggregate while preserving the
-latest trusted state of each catalog product internally:
-
-- `catalog_check_runs` keeps every successful or failed aggregate check.
-- `catalog_product_states` stores each product's stable source ID, name, URL,
-  latest availability, and first/last-seen timestamps.
-- `catalog_state` separates the latest observation from the last known
-  successful availability state.
-- `stock_events` records grouped product restocks and catalog-wide sold-out
-  transitions.
-- `stock_event_products` preserves the product names and URLs attached to each
-  grouped restock event.
-- `notification_deliveries` is an outbox and delivery log for Pushover alerts,
-  including skipped, failed, retried, and successful sends.
-
-The first successful product snapshot establishes a baseline. A grouped
-restock event is only created when one or more previously known products later
-change from `sold_out` to `available`; newly discovered products are baselined
-without creating an event. An `unknown` check never replaces the last known
-successful aggregate or product state.
-
-All six tables have Row Level Security enabled without browser-facing
-policies. Database access is reserved for server-side code.
-
-Copy `.env.example` to `.env.local` and provide two Supabase Postgres connection
-strings when database access is needed:
-
-- `DATABASE_URL` uses the transaction pooler for the Vercel runtime.
-- `DIRECT_DATABASE_URL` uses the direct connection for migrations. If the local
-  network cannot reach Supabase over IPv6, use the session pooler connection
-  string instead.
-
-After editing `src/db/schema.ts`, generate a migration:
-
-```bash
-npm run db:generate
-npm run db:check
-```
-
-Apply committed migrations to the configured database:
-
-```bash
-npm run db:migrate
-```
-
-The protected catalog checker writes successful aggregate checks and their
-product snapshots, grouped restock event items, and their notification outbox
-record in one transaction. Concurrent checks share a transaction-level lock so
-that state updates remain serialized. Failed checks are recorded without
-updating the last trusted product snapshots.
-
-## Pushover Restock Alerts
-
-Set `PUSHOVER_APP_TOKEN` and `PUSHOVER_USER_KEY` in `.env.local` and in the
-Vercel deployment environment. Both values stay server-only and must never be
-committed.
-
-An alert is queued only when a known product changes from `sold_out` to
-`available`. Tenju (`1111020c1`) and Kiwami Choan (`1g36020c1`) remain in the
-monitoring history but are excluded from personal alerts. If a grouped restock
-contains other products, only those eligible products appear in the push; if
-the grouped restock contains only excluded products, the delivery is recorded
-as `skipped`.
-
-The database transaction finishes before MatchaMon calls Pushover, so a
-provider failure cannot erase a catalog result. Temporary network, rate-limit,
-and server failures are retried on a later monitor run, up to five attempts.
-Non-retryable API rejections remain visible as failed deliveries without being
-sent repeatedly. The unique event/channel constraint prevents duplicate outbox
-records for one restock event.
-
-## Automatic Monitoring
-
-The `Monitor Marukyu catalog` GitHub Actions workflow calls the protected
-production checker at minute 23 of every hour. It can also be started manually
-from the repository's Actions tab.
-
-Add a GitHub Actions repository secret named `MONITOR_SECRET` with exactly the
-same value as the Vercel environment variable. The workflow does not check out
-the repository, receives no GitHub token permissions, does not retry a failed
-request, and fails visibly for every non-2xx response.
-
-The offset schedule avoids the busiest part of the hour, but GitHub does not
-guarantee exact execution times. Scheduled workflows only run from the default
-branch and may be disabled after 60 days without repository activity when the
-repository is public.
-
-An hourly schedule creates about 720 Browserless sessions per 30-day month.
-Sessions are billed in 30-second units, so actual usage can exceed 720 units if
-checks regularly take longer than 30 seconds. Monitor the Browserless usage
-dashboard and reduce the frequency if needed.
-
-## Live Dashboard
-
-The public homepage reads one consistent Supabase snapshot on the server. It
-shows aggregate availability, the latest trusted result, restocks detected
-today, recent restock transitions, and weekday trends once enough history has
-accumulated. Calendar-day and trend calculations use the
-`America/Vancouver` time zone.
-
-An unsuccessful catalog check is displayed as stale without replacing the last
-known successful counts. A database read failure renders an explicit fallback
-with a direct link to the official catalog instead of showing mock data.
-
-The `/matchamon-preview` route remains available for inspecting restocked,
-quiet, checking, error, and early-history UI states without changing production
-data.
-
-## Quality Checks
-
-```bash
-npm run typecheck
-npm run lint
-npm run test
-npm run build
-```
-# MatchaMon
+MatchaMon is an independent project and is not affiliated with or endorsed by Marukyu Koyamaen.
